@@ -1,0 +1,1 @@
+Tez plik na chwile potem ten ogarne

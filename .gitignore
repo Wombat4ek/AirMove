@@ -1,0 +1,10 @@
+# python
+__pycache__/
+*.pyc
+.venv/
+backend/.env
+backend/firebase-key.json
+
+# system
+Thumbs.db
+.DS_Store
