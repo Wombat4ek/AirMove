@@ -3,10 +3,15 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.models import Alergia
 from app.connection import get_db
+from app.routy import account, dev
 
 #tworze aplikacje fast api - serwer
 app = FastAPI(title="AirMove API")
 
+#podpinam endpointy z routy/account.py do serwera - bez tego /konto/... nie dziala
+app.include_router(account.router)
+
+app.include_router(dev.router)
 
 #sprawdzenie czy serwer dziala
 @app.get("/")
