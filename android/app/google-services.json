@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "288703151186",
+    "project_id": "airmove-1610a",
+    "storage_bucket": "airmove-1610a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:288703151186:android:25f8ea3307592edb85f38b",
+        "android_client_info": {
+          "package_name": "pl.airmove.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA0QixsMG87xTipaJdgVUgLQfplHFSoSXs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
