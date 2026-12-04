@@ -5,6 +5,8 @@ __pycache__/
 backend/.env
 backend/firebase-key.json
 
+
 # system
 Thumbs.db
 .DS_Store
+.idea/
