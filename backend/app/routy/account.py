@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.auth import aktualny_uzytkownik
 from app.connection import get_db
 from app.models import Uzytkownik, Log, Ustawienia, Alergia
+from firebase_admin import auth as firebase_auth
 
 
 #router = grupa endpointow, wszystkie zaczynaja sie od /konto
@@ -213,3 +214,31 @@ def edytuj_alergie(
     db.commit()
 
     return moje_alergie(uzytkownik, db)
+
+#usuniecie konta z bazy i firebase
+@router.delete("/ja")
+def usun_konto(
+    uzytkownik: Uzytkownik = Depends(aktualny_uzytkownik),
+    db: Session = Depends(get_db),
+):
+    #zapamietanie uid, po usuniuciu aplikacja zapomni
+    uid = uzytkownik.firebase_uid
+
+    #log bez uzytkownik_id tylko z emailem
+    log = Log(
+        uzytkownik_id=None,
+        email=uzytkownik.email,
+        akcja="usuniecie_konta",
+        szczegoly="konto usuniete przez uzytkownika",
+        czas=datetime.now(),
+    )
+    db.add(log)
+
+    #usuniecue uzytkownika
+    db.delete(uzytkownik)
+    db.commit()
+
+    #usuwanie z firebase
+    firebase_auth.delete_user(uid)
+
+    return {"Uwaga": "Konto zostalo usuniete"}
