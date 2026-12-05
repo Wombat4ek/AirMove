@@ -5,7 +5,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from app.auth import aktualny_uzytkownik
 from app.connection import get_db
-from app.models import Uzytkownik, Log, Ustawienia
+from app.models import Uzytkownik, Log, Ustawienia, Alergia
+
 
 #router = grupa endpointow, wszystkie zaczynaja sie od /konto
 router = APIRouter(prefix="/konto", tags=["konto"])
@@ -153,3 +154,62 @@ def edytuj_ustawienia(
     db.commit()
 
     return dane_ustawien(ustawienia)
+
+
+#aplikacja wysyla liste zaznaczonych alergii
+class EdycjaAlergii(BaseModel):
+    alergie: list[int]
+
+
+#informacje o alergiach uzytkownika
+@router.get("/alergie")
+def moje_alergie(
+    uzytkownik: Uzytkownik = Depends(aktualny_uzytkownik),
+    db: Session = Depends(get_db),
+):
+    #zbiera alergie
+    moje_id = []
+    for a in uzytkownik.alergie:
+        moje_id.append(a.id)
+
+    #sprawdza jaka alergie ma uzytkownik
+    wynik = []
+    for a in db.query(Alergia).all():
+        wynik.append({"id": a.id, "nazwa": a.nazwa, "wybrana": a.id in moje_id})
+    return wynik
+
+
+#zapis alergii usera po wypelnieniu w aplikacji
+@router.put("/alergie")
+def edytuj_alergie(
+    dane: EdycjaAlergii,
+    uzytkownik: Uzytkownik = Depends(aktualny_uzytkownik),
+    db: Session = Depends(get_db),
+):
+    nowe = []
+    for id_alergii in dane.alergie:
+        alergia = db.query(Alergia).filter(Alergia.id == id_alergii).first()
+        #zabezpieczenie przed nieprawidlowym id alergii
+        if alergia is None:
+            raise HTTPException(status_code=404, detail="Nie ma alergii o id " + str(id_alergii))
+        #dodawanie alergii tylko raz w przypadku gdyby wyslala nawet przypadkiem 2 razy
+        if alergia not in nowe:
+            nowe.append(alergia)
+
+    #usuwa stare i dodaje nowe wiersze do tabeli
+    uzytkownik.alergie = nowe
+
+    nazwy = []
+    for a in nowe:
+        nazwy.append(a.nazwa)
+    log = Log(
+        uzytkownik_id=uzytkownik.id,
+        email=uzytkownik.email,
+        akcja="zmiana_alergii",
+        szczegoly=", ".join(nazwy),  #np. "Brzoza, Trawy"
+        czas=datetime.now(),
+    )
+    db.add(log)
+    db.commit()
+
+    return moje_alergie(uzytkownik, db)
