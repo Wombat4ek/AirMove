@@ -72,3 +72,34 @@ class Log(Base):
     akcja = Column(String)
     szczegoly = Column(Text)
     czas = Column(DateTime)
+
+
+class StacjaPomiarowa(Base):
+    __tablename__ = "stacje_pomiarowe"
+
+    #id stacji z GIOS
+    id = Column(Integer, primary_key=True, autoincrement=False)
+    nazwa = Column(String)
+    lat = Column(Float)
+    lon = Column(Float)
+
+class Pomiar(Base):
+    __tablename__ = "pomiary"
+
+    id = Column(Integer, primary_key=True)
+    lat = Column(Float, nullable=False)  #zaokraglone do 0.1 (ok. 10 km)
+    lon = Column(Float, nullable=False)
+    stacja_id = Column(Integer, ForeignKey("stacje_pomiarowe.id", ondelete="SET NULL"))
+    godzina = Column(DateTime, nullable=False)
+    pm25 = Column(Float)
+    pm10 = Column(Float)
+    pylki_brzoza = Column(Float)
+    pylki_olcha = Column(Float)
+    pylki_trawy = Column(Float)
+    pylki_bylica = Column(Float)
+    pylki_ambrozja = Column(Float)
+    pylki_oliwka = Column(Float)
+    temp_odczuwalna = Column(Float)
+    wiatr = Column(Float)
+    szansa_deszczu = Column(Integer)
+    pobrano = Column(DateTime)

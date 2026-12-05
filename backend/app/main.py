@@ -3,7 +3,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.models import Alergia
 from app.connection import get_db
-from app.routy import account, dev, admin
+from app.routy import account, dev, admin, data_routes
 
 #tworze aplikacje fast api - serwer
 app = FastAPI(title="AirMove API")
@@ -16,6 +16,9 @@ app.include_router(dev.router)
 
 #podpiecie routow admina
 app.include_router(admin.router)
+
+#podpiecie endpointow z gios i open meteo
+app.include_router(data_routes.router)
 
 #sprawdzenie czy serwer dziala
 @app.get("/")
