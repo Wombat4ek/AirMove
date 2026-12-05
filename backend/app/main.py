@@ -3,7 +3,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.models import Alergia
 from app.connection import get_db
-from app.routy import account, dev
+from app.routy import account, dev, admin
 
 #tworze aplikacje fast api - serwer
 app = FastAPI(title="AirMove API")
@@ -11,7 +11,11 @@ app = FastAPI(title="AirMove API")
 #podpinam endpointy z routy/account.py do serwera - bez tego /konto/... nie dziala
 app.include_router(account.router)
 
+#rout do testow potem to usunac jak aplikacja bedzie dzialac - to jest podpinanie tokenu recznie by sprawdzic czy dziala
 app.include_router(dev.router)
+
+#podpiecie routow admina
+app.include_router(admin.router)
 
 #sprawdzenie czy serwer dziala
 @app.get("/")
