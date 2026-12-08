@@ -4,9 +4,18 @@ from sqlalchemy.orm import Session
 from app.models import Alergia
 from app.connection import get_db
 from app.routy import account, dev, admin, data_routes
+from contextlib import asynccontextmanager
+from app.data.schedule import harmonogram
+
+#harmonogram startuje razem z serwerem i zatrzymuje sie przy jego wylaczeniu
+@asynccontextmanager
+async def lifespan(app):
+    harmonogram.start()
+    yield
+    harmonogram.shutdown()
 
 #tworze aplikacje fast api - serwer
-app = FastAPI(title="AirMove API")
+app = FastAPI(title="AirMove API", lifespan=lifespan)
 
 #podpinam endpointy z routy/account.py do serwera - bez tego /konto/... nie dziala
 app.include_router(account.router)

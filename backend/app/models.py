@@ -103,3 +103,13 @@ class Pomiar(Base):
     wiatr = Column(Float)
     szansa_deszczu = Column(Integer)
     pobrano = Column(DateTime)
+
+class UlubioneMiejsce(Base):
+    __tablename__ = "ulubione_miejsca"
+
+    id = Column(Integer, primary_key=True)
+    uzytkownik_id = Column(Integer, ForeignKey("uzytkownicy.id", ondelete="CASCADE"), nullable=False)
+    nazwa = Column(String, nullable=False)  #np. Dom, Praca, Park
+    lat = Column(Float, nullable=False)
+    lon = Column(Float, nullable=False)
+    powiadomienia = Column(Boolean, default=True)  #czy wysylac powiadomienia dla tego miejsca

@@ -3,6 +3,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
 from firebase_admin import auth as firebase_auth
 from sqlalchemy.orm import Session
+from app.data.schedule import odswiez_wszystkie_miejsca
 
 from app.auth import tylko_admin
 from app.connection import get_db
@@ -115,3 +116,9 @@ def usun_uzytkownika(
         pass
 
     return {"komunikat": "Usunieto konto " + email}
+
+#recznie odpala to samo co harmonogram co godzine - do testow i jakby admin chcial odswiezyc dane od razu
+@router.post("/odswiez-dane")
+def odswiez_dane(admin: Uzytkownik = Depends(tylko_admin)):
+    ile = odswiez_wszystkie_miejsca()
+    return {"komunikat": "Odswiezono " + str(ile) + " miejsc"}
