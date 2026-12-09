@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy.orm import Session
-
+import requests
 from app.connection import get_db
 from app.data.gios_data import pobierz_stacje, najblizsza_stacja, pm_ze_stacji
 from app.models import StacjaPomiarowa
@@ -88,4 +88,24 @@ def lista_stacji(db: Session = Depends(get_db)):
     wynik = []
     for s in db.query(StacjaPomiarowa).all():
         wynik.append({"id": s.id, "nazwa": s.nazwa, "lat": s.lat, "lon": s.lon})
+    return wynik
+
+#wyszukiwarka miejscowosci - user wpisuje nazwe, a dostaje liste z gotowymi wspolrzednymi
+@router.get("/szukaj")
+def szukaj_miejscowosci(nazwa: str = Query(min_length=2)):
+    odpowiedz = requests.get(
+        "https://geocoding-api.open-meteo.com/v1/search",
+        params={"name": nazwa, "count": 10, "language": "pl", "countryCode": "PL"},
+        timeout=10,
+    )
+    odpowiedz.raise_for_status()
+
+    wynik = []
+    for m in odpowiedz.json().get("results", []):  #jak nic nie znajdzie, api nie zwraca "results"
+        wynik.append({
+            "nazwa": m["name"],
+            "wojewodztwo": m.get("admin1"),  #np. "Podkarpackie" - zeby odroznic miejscowosci o tej samej nazwie
+            "lat": m["latitude"],
+            "lon": m["longitude"],
+        })
     return wynik
