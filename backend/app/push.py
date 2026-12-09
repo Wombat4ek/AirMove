@@ -84,12 +84,12 @@ def sprawdz_powiadomienia(db):
             typ = None
             if ustawienia.dobra_pora and ocena >= ustawienia.prog_oceny:
                 typ = "dobra_pora"
-                tytul = "Dobra pora na wyjscie!"
+                tytul = "Dobra pora na " + ustawienia.aktywnosc + "!"
                 tresc = miejsce.nazwa + ": ocena " + str(ocena) + "/100"
             elif ustawienia.zle_warunki and ocena < PROG_ZLYCH_WARUNKOW:
                 typ = "zle_warunki"
-                tytul = "Zle warunki na zewnatrz"
-                tresc = miejsce.nazwa + ": ocena " + str(ocena) + "/100"
+                tytul = "Nie najlepsza pora na " + ustawienia.aktywnosc
+                tresc = miejsce.nazwa + ": złe warunki, ocena " + str(ocena) + "/100"
                 if len(powody) > 0:
                     tresc = tresc + ", najbardziej obniza: " + powody[0]["czynnik"]
 

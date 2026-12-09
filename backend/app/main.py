@@ -3,10 +3,9 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.models import Alergia
 from app.connection import get_db
-from app.routy import account, dev, admin, data_routes, score, notifications, places
+from app.routy import account, dev, admin, data_routes, score, notifications, places, journal_activity
 from contextlib import asynccontextmanager
 from app.data.schedule import harmonogram
-
 
 #harmonogram startuje razem z serwerem i zatrzymuje sie przy jego wylaczeniu
 @asynccontextmanager
@@ -38,6 +37,9 @@ app.include_router(notifications.router)
 
 #ulubione miejsca
 app.include_router(places.router)
+
+#dziennik aktywnosci
+app.include_router(journal_activity.router)
 
 #sprawdzenie czy serwer dziala
 @app.get("/")

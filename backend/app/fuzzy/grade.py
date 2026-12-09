@@ -13,6 +13,13 @@ def rampa(x, od, do):
     return (x - od) / (do - od)
 
 
+#jak bardzo kazdy czynnik przeszkadza przy danej aktywnosci (1 = normalnie, wiecej = bardziej)
+WPLYW_AKTYWNOSCI = {
+    "bieganie": {"smog": 1.5, "pylki": 1.3, "temperatura": 1.2, "wiatr": 0.8, "deszcz": 1.0},  #szybki oddech - smog i pylki gorsze
+    "rower":    {"smog": 1.2, "pylki": 1.0, "temperatura": 1.0, "wiatr": 1.5, "deszcz": 1.3},  #wiatr i deszcz najbardziej
+    "spacer":   {"smog": 1.0, "pylki": 1.0, "temperatura": 0.8, "wiatr": 0.7, "deszcz": 1.0},  #najmniej wymagajacy
+}
+
 #pomiar = jedna godzina z tabeli pomiary, ustawienia = wagi usera, alergie = lista alergii usera
 #zwraca: ocena 0-100 i lista powodow, co ja obnizylo
 def oblicz_ocene(pomiar, ustawienia, alergie):
@@ -41,6 +48,11 @@ def oblicz_ocene(pomiar, ustawienia, alergie):
     #wiatr w km/h i szansa deszczu w %
     kary["wiatr"] = rampa(pomiar.wiatr, 15, 50) * ustawienia.wiatr
     kary["deszcz"] = rampa(pomiar.szansa_deszczu, 20, 80) * ustawienia.deszcz
+
+    #uwzglednienie aktywnosci, ktora user wybral
+    wplyw = WPLYW_AKTYWNOSCI.get(ustawienia.aktywnosc, WPLYW_AKTYWNOSCI["spacer"])
+    for nazwa in kary:
+        kary[nazwa] = kary[nazwa] * wplyw[nazwa]
 
     #kazda kara (0-1 razy waga) zabiera do 25 pkt ze 100
     suma = 0

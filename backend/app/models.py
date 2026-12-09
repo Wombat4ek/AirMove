@@ -137,3 +137,16 @@ class Powiadomienie(Base):
     tytul = Column(String)
     tresc = Column(String)
     przeczytane = Column(Boolean, default=False)  #false = kropka na dzwonku
+
+#wyjscia usera - aktywnosc, kiedy, jak dlugo i jaka byla ocena
+class WpisDziennika(Base):
+    __tablename__ = "dziennik_aktywnosci"
+
+    id = Column(Integer, primary_key=True)
+    uzytkownik_id = Column(Integer, ForeignKey("uzytkownicy.id", ondelete="CASCADE"), nullable=False)
+    aktywnosc = Column(String)
+    start = Column(DateTime)
+    czas_min = Column(Integer)
+    ocena = Column(Integer)
+    lat = Column(Float)
+    lon = Column(Float)
