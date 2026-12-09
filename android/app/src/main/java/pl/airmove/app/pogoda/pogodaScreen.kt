@@ -16,8 +16,13 @@ fun PogodaScreen() {
     //tymczasowy test polaczenia z backendem - odpala sie raz po wejsciu na ekran
     LaunchedEffect(Unit) {
         try {
-            val odpowiedz = ApiClient.api.status()
-            napis = "serwer: " + odpowiedz.status
+            //test - rzeszow, pierwsza godzina prognozy
+            val dane = ApiClient.api.daneMiejsca(50.04, 22.0)
+            val teraz = dane.godziny[0]
+            napis = "godzina: " + teraz.godzinaKrotko() +
+                    "\ntemp odczuwalna: " + teraz.tempOdczuwalna +
+                    "\npm2.5: " + teraz.pm25 +
+                    "\naktualne: " + dane.aktualne
         } catch (e: Exception) {
             napis = "blad: " + e.message //np. jak backend nie jest wlaczony
         }
