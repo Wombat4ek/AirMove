@@ -51,6 +51,8 @@ def lista_miejsc(uzytkownik: Uzytkownik = Depends(aktualny_uzytkownik), db: Sess
 def dodaj_miejsce(dane: NoweMiejsce, uzytkownik: Uzytkownik = Depends(aktualny_uzytkownik), db: Session = Depends(get_db)):
     if dane.nazwa.strip() == "":
         raise HTTPException(status_code=400, detail="Nazwa nie moze byc pusta")
+    if len(dane.nazwa.strip()) > 30:
+        raise HTTPException(status_code=400, detail="Nazwa moze miec maksymalnie 30 znakow")
 
     ile = db.query(UlubioneMiejsce).filter(UlubioneMiejsce.uzytkownik_id == uzytkownik.id).count()
     if ile >= MAKS_MIEJSC:
@@ -77,6 +79,8 @@ def edytuj_miejsce(id_miejsca: int, dane: EdycjaMiejsca, uzytkownik: Uzytkownik 
     if dane.nazwa is not None:
         if dane.nazwa.strip() == "":
             raise HTTPException(status_code=400, detail="Nazwa nie moze byc pusta")
+        if len(dane.nazwa.strip()) > 30:
+            raise HTTPException(status_code=400, detail="Nazwa moze miec maksymalnie 30 znakow")
         miejsce.nazwa = dane.nazwa.strip()
     if dane.powiadomienia is not None:
         miejsce.powiadomienia = dane.powiadomienia

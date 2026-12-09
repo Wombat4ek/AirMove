@@ -50,20 +50,27 @@ def edytuj_konto(
     uzytkownik: Uzytkownik = Depends(aktualny_uzytkownik),
     db: Session = Depends(get_db),
 ):
-    #jak aplikacja wyslala imie - zapisujemy, ale puste imie odrzucamy
+    # imie - nie moze byc puste ani dluzsze niz 50 znakow
     if dane.imie is not None:
-        imie = dane.imie.strip()  #strip = usuwa spacje z poczatku i konca
+        imie = dane.imie.strip()  # strip = usuwa spacje z poczatku i konca
         if imie == "":
             raise HTTPException(status_code=400, detail="Imie nie moze byc puste")
+        if len(imie) > 50:
+            raise HTTPException(status_code=400, detail="Imie moze miec maksymalnie 50 znakow")
         uzytkownik.imie = imie
 
-    #jak aplikacja wyslala telefon - zapisujemy go, a pusty tekst = usuwamy numer
+    # telefon - pusty tekst usuwa numer, inaczej 9-15 cyfr, moze byc + na poczatku
     if dane.telefon is not None:
-        telefon = dane.telefon.strip()
-        if telefon == "":
+        numer = dane.telefon.replace(" ", "").replace("-", "")  # "500 200-100" -> "500200100"
+        if numer == "":
             uzytkownik.telefon = None
         else:
-            uzytkownik.telefon = telefon
+            cyfry = numer
+            if numer.startswith("+"):
+                cyfry = numer[1:]
+            if not cyfry.isdigit() or len(cyfry) < 9 or len(cyfry) > 15:
+                raise HTTPException(status_code=400, detail="Nieprawidlowy numer telefonu")
+            uzytkownik.telefon = numer
 
     #zapis w logach co sie stalo
     log = Log(
