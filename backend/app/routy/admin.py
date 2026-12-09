@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from firebase_admin import auth as firebase_auth
@@ -122,7 +122,7 @@ def usun_uzytkownika(
         email=email,
         akcja="usuniecie_przez_admina",
         szczegoly="admin: " + admin.email + ", powod: " + powod.strip(),
-        czas=datetime.now(),
+        czas=teraz_pl(),
     )
     db.add(log)
     db.delete(uzytkownik)

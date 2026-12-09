@@ -1,5 +1,3 @@
-from datetime import datetime
-
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -33,7 +31,7 @@ def zapisz_token(
         urzadzenie = Urzadzenie(uzytkownik_id=uzytkownik.id)
         db.add(urzadzenie)
     urzadzenie.fcm_token = token
-    urzadzenie.ostatnio_aktywne = datetime.now()
+    urzadzenie.ostatnio_aktywne = teraz_pl()
     db.commit()
 
     return {"komunikat": "Zapisano token urzadzenia"}

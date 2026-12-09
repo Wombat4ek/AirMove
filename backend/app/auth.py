@@ -1,5 +1,5 @@
 import os
-from datetime import datetime
+from app.data.download_data import teraz_pl
 import firebase_admin
 from firebase_admin import auth, credentials
 from dotenv import load_dotenv
@@ -42,12 +42,12 @@ def aktualny_uzytkownik(
         imie = dane.get("name")
         if imie is None:
             imie = email.split("@")[0]  #jak nie ma imienia, bierze poczatek imienia
-        uzytkownik = Uzytkownik(firebase_uid=uid, imie=imie, email=email, utworzono=datetime.now())
+        uzytkownik = Uzytkownik(firebase_uid=uid, imie=imie, email=email, utworzono=teraz_pl())
         uzytkownik.ustawienia = Ustawienia()  #domyslne ustawienia z models.py
         db.add(uzytkownik)
 
     #zapisywanie aktywnosci usera (kiedy byl zalogowany)
-    uzytkownik.ostatnio_aktywny = datetime.now()
+    uzytkownik.ostatnio_aktywny = teraz_pl()
     db.commit()
     db.refresh(uzytkownik)
     return uzytkownik

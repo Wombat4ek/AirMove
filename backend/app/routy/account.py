@@ -1,4 +1,5 @@
-from datetime import datetime, time
+from datetime import time
+from app.data.download_data import teraz_pl
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -78,7 +79,7 @@ def edytuj_konto(
         email=uzytkownik.email,
         akcja="zmiana_danych",
         szczegoly="imie: " + str(uzytkownik.imie) + ", telefon: " + str(uzytkownik.telefon),
-        czas=datetime.now(),
+        czas=teraz_pl(),
     )
     db.add(log)
     db.commit()  # commit zapisuje zmiany w bazie
@@ -159,7 +160,7 @@ def edytuj_ustawienia(
         email=uzytkownik.email,
         akcja="zmiana_ustawien",
         szczegoly=str(zmiany),
-        czas=datetime.now(),
+        czas=teraz_pl(),
     )
     db.add(log)
     db.commit()
@@ -218,7 +219,7 @@ def edytuj_alergie(
         email=uzytkownik.email,
         akcja="zmiana_alergii",
         szczegoly=", ".join(nazwy),  #np. "Brzoza, Trawy"
-        czas=datetime.now(),
+        czas=teraz_pl(),
     )
     db.add(log)
     db.commit()
@@ -240,7 +241,7 @@ def usun_konto(
         email=uzytkownik.email,
         akcja="usuniecie_konta",
         szczegoly="konto usuniete przez uzytkownika",
-        czas=datetime.now(),
+        czas=teraz_pl(),
     )
     db.add(log)
 
