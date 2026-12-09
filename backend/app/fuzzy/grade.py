@@ -60,3 +60,4 @@ def oblicz_ocene(pomiar, ustawienia, alergie):
     powody.sort(key=lambda p: p["obnizenie"], reverse=True)
 
     return wynik, powody
+
