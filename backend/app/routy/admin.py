@@ -1,13 +1,14 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from firebase_admin import auth as firebase_auth
 from sqlalchemy.orm import Session
-from app.data.schedule import odswiez_wszystkie_miejsca
 
 from app.auth import tylko_admin
 from app.connection import get_db
-from app.models import Uzytkownik, Log
+from app.data.download_data import teraz_pl
+from app.data.schedule import odswiez_wszystkie_miejsca
+from app.models import Uzytkownik, Log, Urzadzenie, Powiadomienie, WpisDziennika, Pomiar
 
 #edpointy tylko dla admina (/admin)
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -16,10 +17,14 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 #lista wszystkich kont - najpierw ci, ktorzy byli aktywni najpozniej
 @router.get("/uzytkownicy")
 def lista_uzytkownikow(
+    szukaj: str | None = None,  #fragment maila, np. "tomek"
     admin: Uzytkownik = Depends(tylko_admin),
     db: Session = Depends(get_db),
 ):
-    uzytkownicy = db.query(Uzytkownik).order_by(Uzytkownik.ostatnio_aktywny.desc().nulls_last()).all()
+    zapytanie = db.query(Uzytkownik)
+    if szukaj is not None and szukaj.strip() != "":
+        zapytanie = zapytanie.filter(Uzytkownik.email.ilike("%" + szukaj.strip() + "%"))  #ilike = bez wielkosci liter
+    uzytkownicy = zapytanie.order_by(Uzytkownik.ostatnio_aktywny.desc().nulls_last()).all()
 
     wynik = []
     for u in uzytkownicy:
@@ -39,7 +44,7 @@ def lista_uzytkownikow(
 def lista_logow(
     strona: int = 1,
     na_strone: int = 20,
-
+    akcja: str | None = None,  #np. "usuniecie_konta" - pusty = wszystkie
     admin: Uzytkownik = Depends(tylko_admin),
     db: Session = Depends(get_db),
 ):
@@ -48,13 +53,17 @@ def lista_logow(
     if na_strone < 1 or na_strone > 100:
         raise HTTPException(status_code=400, detail="na_strone musi byc od 1 do 100")
 
+    zapytanie = db.query(Log)
+    if akcja is not None and akcja.strip() != "":
+        zapytanie = zapytanie.filter(Log.akcja == akcja.strip())
+
     #ile jest wszystkich logow i ile z tego wychodzi stron (zaokragla w gore)
-    wszystkich = db.query(Log).count()
+    wszystkich = zapytanie.count()
     liczba_stron = (wszystkich + na_strone - 1) // na_strone
 
     #offset = ile wpisow pominac (te z poprzednich stron), limit = ile wziac
     pomin = (strona - 1) * na_strone
-    logi = db.query(Log).order_by(Log.czas.desc()).offset(pomin).limit(na_strone).all()
+    logi = zapytanie.order_by(Log.czas.desc()).offset(pomin).limit(na_strone).all()
 
     wynik = []
     for l in logi:
@@ -73,6 +82,16 @@ def lista_logow(
         "wszystkich": wszystkich,
         "logi": wynik,
     }
+
+
+#lista rodzajow akcji z logow - do listy rozwijanej z filtrem w panelu
+@router.get("/logi/akcje")
+def akcje_logow(admin: Uzytkownik = Depends(tylko_admin), db: Session = Depends(get_db)):
+    wynik = []
+    for wiersz in db.query(Log.akcja).distinct().all():
+        if wiersz[0] is not None:
+            wynik.append(wiersz[0])
+    return wynik
 
 
 #usuniecie konta przez admina - powod jest obowiazkowy i trafia do logow
@@ -116,6 +135,26 @@ def usun_uzytkownika(
         pass
 
     return {"komunikat": "Usunieto konto " + email}
+
+
+#liczby do zakladki statystyki w panelu admina
+@router.get("/statystyki")
+def statystyki(admin: Uzytkownik = Depends(tylko_admin), db: Session = Depends(get_db)):
+    teraz = teraz_pl()
+    dzis = teraz.replace(hour=0, minute=0, second=0, microsecond=0)
+    tydzien_temu = teraz - timedelta(days=7)
+
+    return {
+        "uzytkownikow": db.query(Uzytkownik).count(),
+        "aktywni_dzis": db.query(Uzytkownik).filter(Uzytkownik.ostatnio_aktywny >= dzis).count(),
+        "aktywni_tydzien": db.query(Uzytkownik).filter(Uzytkownik.ostatnio_aktywny >= tydzien_temu).count(),
+        "nowi_tydzien": db.query(Uzytkownik).filter(Uzytkownik.utworzono >= tydzien_temu).count(),
+        "z_powiadomieniami": db.query(Urzadzenie).count(),  #ile kont ma podpiety telefon
+        "powiadomien_dzis": db.query(Powiadomienie).filter(Powiadomienie.wyslano >= dzis).count(),
+        "wyjsc_tydzien": db.query(WpisDziennika).filter(WpisDziennika.start >= tydzien_temu).count(),
+        "miejsc_w_harmonogramie": db.query(Pomiar.lat, Pomiar.lon).distinct().count(),
+    }
+
 
 #recznie odpala to samo co harmonogram co godzine - do testow i jakby admin chcial odswiezyc dane od razu
 @router.post("/odswiez-dane")
