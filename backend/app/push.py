@@ -17,6 +17,27 @@ def wyslij_push(token, tytul, tresc):
     )
     messaging.send(wiadomosc)
 
+#zapisuje powiadomienie w historii (dzwonek w aplikacji) i wysyla je na telefon, jak user ma zapisane urzadzenie
+def zapisz_i_wyslij(db, uzytkownik_id, typ, tytul, tresc):
+    db.add(Powiadomienie(
+        uzytkownik_id=uzytkownik_id,
+        typ=typ,
+        tytul=tytul,
+        tresc=tresc,
+        przeczytane=False,
+        wyslano=teraz_pl(),
+    ))
+
+    urzadzenie = db.get(Urzadzenie, uzytkownik_id)
+    if urzadzenie is not None:
+        try:
+            wyslij_push(urzadzenie.fcm_token, tytul, tresc)
+        except messaging.UnregisteredError:
+            db.delete(urzadzenie)  #token wygasl - usuwa tylko zapisany token z bazy, konto zostaje
+        except Exception as blad:
+            print("push: nie udalo sie wyslac -", blad)
+
+    db.commit()
 
 #czy godzina wypada w ciszy nocnej usera
 def w_ciszy(godzina, od, do):
@@ -75,18 +96,7 @@ def sprawdz_powiadomienia(db):
             if typ is None or niedawno_wyslane(db, uzytkownik.id, typ):
                 continue
 
-            try:
-                wyslij_push(urzadzenie.fcm_token, tytul, tresc)
-            except messaging.UnregisteredError:
-                db.delete(urzadzenie)  #token wygasl (np. odinstalowana aplikacja) - usuwa urzadzenie
-                db.commit()
-                break
-            except Exception as blad:
-                print("push: nie udalo sie wyslac do", uzytkownik.email, "-", blad)
-                continue
-
-            db.add(Powiadomienie(uzytkownik_id=uzytkownik.id, typ=typ, wyslano=teraz_pl()))
-            db.commit()
+            zapisz_i_wyslij(db, uzytkownik.id, typ, tytul, tresc)
             wyslane = wyslane + 1
             break  #jedno powiadomienie na usera na raz, nawet jak ma kilka miejsc
 

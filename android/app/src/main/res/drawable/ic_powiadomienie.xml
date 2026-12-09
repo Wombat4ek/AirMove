@@ -1,0 +1,19 @@
+<!-- bialy lisc z ikony aplikacji - do paska powiadomien -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M278,675C268,457 443,267 786,226C778,497 631,734 406,785C337,801 282,755 278,675Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round"
+        android:strokeWidth="60" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M358,700C443,570 539,469 652,382"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="50" />
+</vector>

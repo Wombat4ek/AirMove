@@ -134,3 +134,6 @@ class Powiadomienie(Base):
     uzytkownik_id = Column(Integer, ForeignKey("uzytkownicy.id", ondelete="CASCADE"), nullable=False)
     typ = Column(String)  #dobra_pora albo zle_warunki
     wyslano = Column(DateTime)
+    tytul = Column(String)
+    tresc = Column(String)
+    przeczytane = Column(Boolean, default=False)  #false = kropka na dzwonku
