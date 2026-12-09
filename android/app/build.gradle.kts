@@ -52,4 +52,9 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    //retrofit - laczenie z backendem, gson zamienia json na obiekty kotlina
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    //ikony do dolnej nawigacji (dom, pinezka, ludzik)
+    implementation("androidx.compose.material:material-icons-core")
 }
