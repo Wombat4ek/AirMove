@@ -7,7 +7,7 @@ from app.auth import aktualny_uzytkownik
 from app.connection import get_db
 from app.models import Uzytkownik, Log, Ustawienia, Alergia
 from firebase_admin import auth as firebase_auth
-
+from app.push import zapisz_i_wyslij
 
 #router = grupa endpointow, wszystkie zaczynaja sie od /konto
 router = APIRouter(prefix="/konto", tags=["konto"])
@@ -74,7 +74,10 @@ def edytuj_konto(
         czas=datetime.now(),
     )
     db.add(log)
-    db.commit()  #commit zapisuje zmiany w bazie
+    db.commit()  # commit zapisuje zmiany w bazie
+
+    # powiadomienie w aplikacji i na telefonie o zmianie danych
+    zapisz_i_wyslij(db, uzytkownik.id, "konto", "Zmiana danych konta", "Twoje dane konta zostaly zmienione")
 
     return dane_konta(uzytkownik)
 

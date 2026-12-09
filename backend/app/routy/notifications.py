@@ -1,15 +1,13 @@
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from fastapi import Query
-from app.models import Powiadomienie
-from app.data.download_data import teraz_pl
 
 from app.auth import aktualny_uzytkownik
 from app.connection import get_db
-from app.models import Uzytkownik, Urzadzenie
+from app.data.download_data import teraz_pl
+from app.models import Uzytkownik, Urzadzenie, Powiadomienie
 from app.push import wyslij_push
 
 router = APIRouter(prefix="/powiadomienia", tags=["powiadomienia"])

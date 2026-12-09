@@ -132,7 +132,7 @@ class Powiadomienie(Base):
 
     id = Column(Integer, primary_key=True)
     uzytkownik_id = Column(Integer, ForeignKey("uzytkownicy.id", ondelete="CASCADE"), nullable=False)
-    typ = Column(String)  #dobra_pora albo zle_warunki
+    typ = Column(String)  # dobra_pora, zle_warunki, konto albo test
     wyslano = Column(DateTime)
     tytul = Column(String)
     tresc = Column(String)
