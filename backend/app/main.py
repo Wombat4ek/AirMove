@@ -3,9 +3,10 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.models import Alergia
 from app.connection import get_db
-from app.routy import account, dev, admin, data_routes
+from app.routy import account, dev, admin, data_routes, score
 from contextlib import asynccontextmanager
 from app.data.schedule import harmonogram
+
 
 #harmonogram startuje razem z serwerem i zatrzymuje sie przy jego wylaczeniu
 @asynccontextmanager
@@ -28,6 +29,9 @@ app.include_router(admin.router)
 
 #podpiecie endpointow z gios i open meteo
 app.include_router(data_routes.router)
+
+#ocena warunkow (fuzzy)
+app.include_router(score.router)
 
 #sprawdzenie czy serwer dziala
 @app.get("/")

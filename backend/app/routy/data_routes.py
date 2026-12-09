@@ -78,3 +78,14 @@ def dane_miejsca(
         "aktualne": aktualne,          #false = API nie dziala, to sa stare dane
         "godziny": godziny,
     }
+
+#lista wszystkich stacji GIOS - do pokazania pinezek na mapie
+@router.get("/stacje")
+def lista_stacji(db: Session = Depends(get_db)):
+    if db.query(StacjaPomiarowa).count() == 0:
+        pobierz_stacje(db)
+
+    wynik = []
+    for s in db.query(StacjaPomiarowa).all():
+        wynik.append({"id": s.id, "nazwa": s.nazwa, "lat": s.lat, "lon": s.lon})
+    return wynik
