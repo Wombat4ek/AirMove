@@ -251,4 +251,4 @@ def usun_konto(
     #usuwanie z firebase
     firebase_auth.delete_user(uid)
 
-    return {"Uwaga": "Konto zostalo usuniete"}
+    return {"komunikat": "Konto zostalo usuniete"}
