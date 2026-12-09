@@ -1,0 +1,38 @@
+#uruchamia baze i backend razem: docker compose up --build
+services:
+
+  #baza postgres - przy pierwszym starcie sama tworzy tabele z baza/AirMove.sql
+  baza:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: AirMove
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_HASLO}
+    volumes:
+      - dane_bazy:/var/lib/postgresql
+      - ./baza/AirMove.sql:/docker-entrypoint-initdb.d/01_baza.sql
+    ports:
+      - "5433:5432"  #5433, bo na 5432 stoi postgres z komputera
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d AirMove"]
+      interval: 5s
+      retries: 10
+
+  #backend - startuje dopiero, jak baza jest gotowa
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql://postgres:${DB_HASLO}@baza:5432/AirMove
+      FIREBASE_KEY: /sekrety/firebase-key.json
+      FIREBASE_WEB_KEY: ${FIREBASE_WEB_KEY}
+    volumes:
+      - ./backend/firebase-key.json:/sekrety/firebase-key.json:ro
+    ports:
+      - "8000:8000"
+    depends_on:
+      baza:
+        condition: service_healthy
+
+#dane bazy zostaja po wylaczeniu kontenerow
+volumes:
+  dane_bazy:

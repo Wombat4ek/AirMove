@@ -10,3 +10,4 @@ backend/firebase-key.json
 Thumbs.db
 .DS_Store
 .idea/
+.env
