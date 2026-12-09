@@ -1,58 +1,78 @@
 package pl.airmove.app.ui.theme
 
-import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
-)
-
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
+//przypisanie kolorow do rol w material 3
+//dzieki temu przyciski, paski, nawigacja itd. same biora dobre kolory
+private val JasneKolory = lightColorScheme(
+    primary = Zielony,
     onPrimary = Color.White,
+    primaryContainer = ZielonyJasny,
+    onPrimaryContainer = ZielonyTekst,
+    secondary = ZielonyCiemny,
     onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+    secondaryContainer = ZielonyJasny,      //tlo aktywnej zakladki na dole
+    onSecondaryContainer = ZielonyTekst,
+    tertiary = OcenaSrednia,
+    tertiaryContainer = OcenaSredniaTlo,
+    error = OcenaZla,
+    errorContainer = OcenaZlaTlo,
+    background = Tlo,
+    onBackground = Tekst,
+    surface = Karta,
+    onSurface = Tekst,
+    surfaceVariant = Pasek,
+    onSurfaceVariant = TekstSzary,
+    outline = Ramka,
+    outlineVariant = Ramka,
+    surfaceContainer = Karta,          //tlo dolnej nawigacji
+    surfaceContainerHigh = Karta,      //tlo okienek i menu
+    surfaceContainerLow = Tlo,
 )
 
+private val CiemneKolory = darkColorScheme(
+    primary = ZielonyNoc,
+    onPrimary = Color.White,
+    primaryContainer = ZielonyJasnyNoc,
+    onPrimaryContainer = ZielonyTekstNoc,
+    secondary = ZielonyNoc,
+    onSecondary = Color.White,
+    secondaryContainer = ZielonyJasnyNoc,
+    onSecondaryContainer = ZielonyTekstNoc,
+    tertiary = OcenaSrednia,
+    error = OcenaZla,
+    background = TloNoc,
+    onBackground = TekstNoc,
+    surface = KartaNoc,
+    onSurface = TekstNoc,
+    surfaceVariant = PasekNoc,
+    onSurfaceVariant = TekstSzaryNoc,
+    outline = RamkaNoc,
+    outlineVariant = RamkaNoc,
+    surfaceContainer = KartaNoc,
+    surfaceContainerHigh = KartaNoc,
+    surfaceContainerLow = TloNoc,
+)
+
+//motyw aplikacji - jasny albo ciemny zaleznie od ustawien telefonu
 @Composable
 fun AirMoveTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+    var kolory = JasneKolory
+    if (darkTheme) {
+        kolory = CiemneKolory
     }
 
     MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
+        colorScheme = kolory,
+        typography = Typography,  //z pliku Type.kt
         content = content
     )
 }
