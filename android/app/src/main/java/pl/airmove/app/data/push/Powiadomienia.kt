@@ -7,13 +7,25 @@ import androidx.core.app.NotificationCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import pl.airmove.app.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import pl.airmove.app.data.auth.Logowanie
 
 //odbiera powiadomienia push wyslane z backendu przez firebase
 class PowiadomieniaService : FirebaseMessagingService() {
 
-    //firebase dal nowy token (np. pierwsze uruchomienie) - pozniej bedzie szedl od razu na backend
+    //firebase dal nowy token - jak ktos jest zalogowany, od razu idzie na backend
     override fun onNewToken(token: String) {
-        Log.d("AirMoveFCM", "nowy token: " + token)
+        if (Logowanie.czyZalogowany()) {
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    Logowanie.wyslijTokenPowiadomien()
+                } catch (e: Exception) {
+                    Log.d("AirMoveFCM", "nie udalo sie wyslac tokenu: " + e.message)
+                }
+            }
+        }
     }
 
     //przyszlo powiadomienie przy otwartej aplikacji - android sam go wtedy nie pokaze, wiec pokazuje go recznie

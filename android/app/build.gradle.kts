@@ -61,4 +61,7 @@ dependencies {
     //firebase - powiadomienia push
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-messaging")
+    implementation("com.google.firebase:firebase-auth")
+    //pozwala czekac na odpowiedz z firebase w kodzie bez callbackow
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 }
