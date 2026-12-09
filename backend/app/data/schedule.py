@@ -5,6 +5,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from app.connection import SessionLocal
 from app.data.download_data import dane_dla_miejsca, teraz_pl, zaokraglij
 from app.models import Pomiar, UlubioneMiejsce
+from app.push import sprawdz_powiadomienia
 
 
 #co godzine odswieza dane dla wszystkich miejsc, z ktorych ktos korzysta
@@ -41,6 +42,15 @@ def odswiez_wszystkie_miejsca():
         db.commit()
 
         print("harmonogram: odswiezono", len(miejsca), "miejsc")
+
+        #po odswiezeniu danych - sprawdzamy, czy komus wyslac powiadomienie
+        try:
+            ile = sprawdz_powiadomienia(db)
+            print("harmonogram: wyslano", ile, "powiadomien")
+        except Exception as blad:
+            db.rollback()
+            print("harmonogram: blad przy powiadomieniach -", blad)
+
         return len(miejsca)
     finally:
         db.close()

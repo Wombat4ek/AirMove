@@ -113,3 +113,24 @@ class UlubioneMiejsce(Base):
     lat = Column(Float, nullable=False)
     lon = Column(Float, nullable=False)
     powiadomienia = Column(Boolean, default=True)  #czy wysylac powiadomienia dla tego miejsca
+
+#jedno urzadzenie na konto - token fcm, na ktory firebase wysyla powiadomienia
+class Urzadzenie(Base):
+    __tablename__ = "urzadzenia"
+
+    uzytkownik_id = Column(Integer, ForeignKey("uzytkownicy.id", ondelete="CASCADE"), primary_key=True)
+    fcm_token = Column(String, nullable=False)
+    ostatnio_aktywne = Column(DateTime)
+
+    #z urzadzenia od razu dostaje usera, a przez niego jego ustawienia i alergie - potrzebne do powiadomien kiedy ma wyjsc a kiedy nie
+    uzytkownik = relationship("Uzytkownik")
+
+
+#historia wyslanych powiadomien
+class Powiadomienie(Base):
+    __tablename__ = "powiadomienia"
+
+    id = Column(Integer, primary_key=True)
+    uzytkownik_id = Column(Integer, ForeignKey("uzytkownicy.id", ondelete="CASCADE"), nullable=False)
+    typ = Column(String)  #dobra_pora albo zle_warunki
+    wyslano = Column(DateTime)

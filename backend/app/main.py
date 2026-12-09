@@ -3,7 +3,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.models import Alergia
 from app.connection import get_db
-from app.routy import account, dev, admin, data_routes, score
+from app.routy import account, dev, admin, data_routes, score, notifications
 from contextlib import asynccontextmanager
 from app.data.schedule import harmonogram
 
@@ -32,6 +32,9 @@ app.include_router(data_routes.router)
 
 #ocena warunkow (fuzzy)
 app.include_router(score.router)
+
+#powiadomienia push
+app.include_router(notifications.router)
 
 #sprawdzenie czy serwer dziala
 @app.get("/")
