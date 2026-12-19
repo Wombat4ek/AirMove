@@ -21,6 +21,10 @@ interface AirMoveApi {
     @DELETE("konto/ja")
     suspend fun usunKonto(): Komunikat
 
+    //log + powiadomienie po zmianie hasla w firebase
+    @POST("konto/haslo")
+    suspend fun hasloZmienione(): Komunikat
+
     @GET("konto/ustawienia")
     suspend fun ustawienia(): Ustawienia
 
@@ -72,6 +76,9 @@ interface AirMoveApi {
 
     @POST("powiadomienia/przeczytane")
     suspend fun oznaczPrzeczytane(): Komunikat
+
+    @POST("powiadomienia/test")
+    suspend fun testowePowiadomienie(): Komunikat
 
     //dziennik aktywnosci
     @POST("dziennik")

@@ -1,6 +1,11 @@
 package pl.airmove.app.data.auth
 
+import android.util.Log
+import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.FirebaseTooManyRequestsException
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
@@ -20,14 +25,46 @@ object Logowanie {
         return auth.currentUser != null
     }
 
-    suspend fun zaloguj(email: String, haslo: String) {
-        auth.signInWithEmailAndPassword(email.trim(), haslo).await()
-        wyslijTokenPowiadomien()
+    fun email(): String? {
+        return auth.currentUser?.email
     }
 
-    suspend fun zarejestruj(email: String, haslo: String) {
-        auth.createUserWithEmailAndPassword(email.trim(), haslo).await()
-        wyslijTokenPowiadomien()
+    suspend fun zaloguj(email: String, haslo: String) {
+        auth.signInWithEmailAndPassword(email.trim(), haslo).await()
+        wyslijTokenBezBledu()
+    }
+
+    //backend bierze imie z tokenu przy pierwszym logowaniu
+    suspend fun zarejestruj(email: String, haslo: String, imie: String? = null) {
+        val wynik = auth.createUserWithEmailAndPassword(email.trim(), haslo).await()
+        val user = wynik.user
+        if (user != null && !imie.isNullOrBlank()) {
+            val profil = UserProfileChangeRequest.Builder().setDisplayName(imie.trim()).build()
+            user.updateProfile(profil).await()
+            user.getIdToken(true).await()
+        }
+        wyslijTokenBezBledu()
+    }
+
+    suspend fun resetujHaslo(email: String) {
+        auth.sendPasswordResetEmail(email.trim()).await()
+    }
+
+    //firebase wymaga ponownego logowania przed zmiana hasla
+    suspend fun zmienHaslo(obecne: String, nowe: String) {
+        val user = auth.currentUser ?: throw IllegalStateException("Nikt nie jest zalogowany")
+        val dane = EmailAuthProvider.getCredential(user.email ?: "", obecne)
+        user.reauthenticate(dane).await()
+        user.updatePassword(nowe).await()
+    }
+
+    //blad backendu nie blokuje logowania
+    private suspend fun wyslijTokenBezBledu() {
+        try {
+            wyslijTokenPowiadomien()
+        } catch (e: Exception) {
+            Log.d("AirMoveFCM", "nie udalo sie wyslac tokenu: " + e.message)
+        }
     }
 
     fun wyloguj() {
@@ -52,14 +89,20 @@ object Logowanie {
     //zamienia blad z firebase na polski komunikat dla usera
     fun komunikatBledu(blad: Exception): String {
         if (blad is FirebaseAuthWeakPasswordException) {
-            return "Haslo musi miec minimum 6 znakow"
+            return "Hasło musi mieć minimum 6 znaków"
         }
         if (blad is FirebaseAuthUserCollisionException) {
-            return "Konto z tym mailem juz istnieje"
+            return "Konto z tym mailem już istnieje"
         }
         if (blad is FirebaseAuthInvalidUserException || blad is FirebaseAuthInvalidCredentialsException) {
-            return "Zly email albo haslo"
+            return "Zły email albo hasło"
         }
-        return "Cos poszlo nie tak, sprobuj ponownie"
+        if (blad is FirebaseNetworkException) {
+            return "Brak połączenia z internetem"
+        }
+        if (blad is FirebaseTooManyRequestsException) {
+            return "Za dużo prób, spróbuj za chwilę"
+        }
+        return "Coś poszło nie tak, spróbuj ponownie"
     }
 }

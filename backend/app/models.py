@@ -1,3 +1,4 @@
+from datetime import time
 from sqlalchemy import Column, Integer, String, Float, Boolean, Time, Text, DateTime, ForeignKey, Table
 from sqlalchemy.orm import declarative_base, relationship
 
@@ -49,8 +50,8 @@ class Ustawienia(Base):
     dobra_pora = Column(Boolean, default=True)
     zle_warunki = Column(Boolean, default=True)
     prog_oceny = Column(Integer, default=80)
-    cisza_od = Column(Time)
-    cisza_do = Column(Time)
+    cisza_od = Column(Time, default=time(22, 0))  #bez tego ORM wpisuje NULL zamiast DEFAULT z AirMove.sql
+    cisza_do = Column(Time, default=time(7, 0))
 
 
 class Alergia(Base):
