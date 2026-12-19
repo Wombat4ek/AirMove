@@ -50,6 +50,13 @@ interface AirMoveApi {
     @GET("ocena/prognoza")
     suspend fun ocenaPrognoza(@Query("lat") lat: Double, @Query("lon") lon: Double): OcenaPrognoza
 
+    // prognoza na 5 dni z ocena na kazdy dzien
+    @GET("ocena/dni")
+    suspend fun prognozaDni(
+        @Query("lat") lat: Double,
+        @Query("lon") lon: Double
+    ): PrognozaDni
+
     //ulubione miejsca
     @GET("miejsca")
     suspend fun miejsca(): List<Miejsce>
