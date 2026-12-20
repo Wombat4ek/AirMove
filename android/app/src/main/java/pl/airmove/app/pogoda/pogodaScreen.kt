@@ -20,12 +20,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -49,19 +51,37 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import pl.airmove.app.data.api.ApiClient
+import pl.airmove.app.konto.Manrope
+import pl.airmove.app.konto.px
+import pl.airmove.app.konto.kk
 import pl.airmove.app.data.model.AlergiaWybor
+import pl.airmove.app.data.model.EdycjaUstawien
+import pl.airmove.app.data.model.DzienPrognozy
+import pl.airmove.app.data.model.Konto
 import pl.airmove.app.data.model.Miejsce
 import pl.airmove.app.data.model.Miejscowosc
+import pl.airmove.app.data.model.NoweMiejsce
 import pl.airmove.app.data.model.Powiadomienie
+import pl.airmove.app.ui.theme.Wyglad
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.max
 import kotlin.math.roundToInt
 
+private data class CzynnikPogody(
+    val nazwa: String,
+    val szczegoly: String,
+    val wartoscPaska: Float,
+    val kolorPaska: Color,
+    val wyrozniony: Boolean = false,
+    val opis: String? = null
+)
+
 private data class PodsumowaniePogody(
-    val ocena: Int,
+    val ocena: Int?,
     val godzinaAktualizacji: String,
     val kategoria: String,
     val rekomendacja: String,
@@ -69,79 +89,148 @@ private data class PodsumowaniePogody(
     val powietrze: String,
     val pylki: String,
     val deszcz: String,
-    val czynniki: List<DemoCzynnikPogody>
+    val czynniki: List<CzynnikPogody>
 )
 
 @Composable
-fun PogodaScreen() {
+fun PogodaScreen(onEdytuj: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var lokalizacja by remember { mutableStateOf(PogodaLokalizacjaStore.wczytaj(context)) }
     var daneEkranu by remember { mutableStateOf(PogodaRepository.wczytajCache(context, lokalizacja)) }
-    var imieUzytkownika by remember { mutableStateOf("Ania") }
-    var alergie by remember { mutableStateOf(PogodaRepository.alergieDemo()) }
-    var aktywnosc by rememberSaveable { mutableStateOf(PogodaRepository.wczytajAktywnosc(context)) }
+    var imieUzytkownika by remember { mutableStateOf<String?>(null) }
+    var alergie by remember { mutableStateOf<List<AlergiaWybor>>(emptyList()) }
+    var aktywnosc by rememberSaveable { mutableStateOf("bieganie") }
     var zapisywanieAktywnosci by remember { mutableStateOf(false) }
-    var ladowanie by remember { mutableStateOf(false) }
+    var ladowanie by remember { mutableStateOf(daneEkranu == null) }
     var bladAktywnosci by remember { mutableStateOf<String?>(null) }
 
     var pokazWyborMiasta by remember { mutableStateOf(false) }
     var pokazPowiadomienia by remember { mutableStateOf(false) }
-    var pokazSzczegoly by remember { mutableStateOf(false) }
-    var pokazEdycje by remember { mutableStateOf(false) }
+    var wybranyDzien by remember { mutableStateOf<DzienPrognozy?>(null) }
 
     var zapytanieMiasta by remember { mutableStateOf("") }
     var wynikiMiast by remember { mutableStateOf<List<Miejscowosc>>(emptyList()) }
-    var ulubioneMiejsca by remember { mutableStateOf(PogodaRepository.wczytajUlubione(context)) }
+    var ulubioneMiejsca by remember { mutableStateOf<List<Miejsce>>(emptyList()) }
     var szukanieMiasta by remember { mutableStateOf(false) }
     var bladMiasta by remember { mutableStateOf<String?>(null) }
 
-    var powiadomienia by remember { mutableStateOf(PogodaRepository.powiadomieniaDemo()) }
-    var liczbaNieprzeczytanych by remember { mutableIntStateOf(1) }
+    var powiadomienia by remember { mutableStateOf<List<Powiadomienie>>(emptyList()) }
+    var liczbaNieprzeczytanych by remember { mutableIntStateOf(0) }
+    var stronaPowiadomien by remember { mutableIntStateOf(1) }
     var czyWiecejPowiadomien by remember { mutableStateOf(false) }
     var ladowaniePowiadomien by remember { mutableStateOf(false) }
     var bladPowiadomien by remember { mutableStateOf<String?>(null) }
 
     val odswiezPogode: suspend () -> Unit = {
         ladowanie = true
-        daneEkranu = PogodaRepository.odswiez(context, lokalizacja)
-        ladowanie = false
+        try {
+            daneEkranu = PogodaRepository.odswiez(context, lokalizacja)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            daneEkranu = PogodaRepository.wczytajCache(context, lokalizacja)
+        } finally {
+            ladowanie = false
+        }
     }
 
     LaunchedEffect(lokalizacja.lat, lokalizacja.lon) {
         daneEkranu = PogodaRepository.wczytajCache(context, lokalizacja)
+        odswiezPogode()
     }
 
-    val podsumowanie = remember(daneEkranu, alergie) {
-        utworzPodsumowanie(daneEkranu, alergie)
+    LaunchedEffect(pokazWyborMiasta) {
+        if (pokazWyborMiasta) {
+            bladMiasta = null
+            apiResult { ApiClient.api.miejsca() }
+                .onSuccess { ulubioneMiejsca = it }
+                .onFailure { bladMiasta = komunikatBledu(it) }
+        }
     }
 
+    LaunchedEffect(Unit) {
+        launch {
+            apiResult { ApiClient.api.mojeKonto() }
+                .onSuccess { konto: Konto -> imieUzytkownika = konto.imie }
+        }
+        launch {
+            apiResult { ApiClient.api.ustawienia() }
+                .onSuccess { ustawienia -> aktywnosc = ustawienia.aktywnosc.lowercase() }
+        }
+        launch {
+            apiResult { ApiClient.api.alergie() }
+                .onSuccess { alergie = it }
+        }
+        launch {
+            apiResult { ApiClient.api.powiadomienia(strona = 1, naStrone = 1) }
+                .onSuccess { liczbaNieprzeczytanych = it.nieprzeczytane }
+        }
+    }
+
+    val jednostkaTemperatury = Wyglad.temperatura
+    val jednostkaWiatru = Wyglad.wiatr
+    val podsumowanie = remember(daneEkranu, alergie, jednostkaTemperatury, jednostkaWiatru) {
+        utworzPodsumowanie(daneEkranu, alergie, jednostkaTemperatury, jednostkaWiatru)
+    }
+
+    CompositionLocalProvider(
+        LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = Manrope)
+    ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(PogodaTlo)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = 18.dp)
     ) {
         Spacer(Modifier.height(8.dp))
 
+        if (daneEkranu?.nieaktualne != false) {
+            BrakPolaczeniaBanner(
+                tekst = tekstStatusu(daneEkranu, ladowanie),
+                ladowanie = ladowanie,
+                onPonow = { scope.launch { odswiezPogode() } }
+            )
+            Spacer(Modifier.height(6.dp))
+        }
+
         NaglowekPogody(
-            imie = imieUzytkownika,
+            imie = imieUzytkownika ?: "Użytkowniku",
             lokalizacja = lokalizacja.nazwa,
             liczbaNieprzeczytanych = liczbaNieprzeczytanych,
             onLokalizacjaClick = { pokazWyborMiasta = true },
             onPowiadomieniaClick = {
                 pokazPowiadomienia = true
-                powiadomienia = powiadomienia.map { it.copy(przeczytane = true) }
-                liczbaNieprzeczytanych = 0
-                bladPowiadomien = null
+                scope.launch {
+                    ladowaniePowiadomien = true
+                    bladPowiadomien = null
+                    apiResult { ApiClient.api.powiadomienia(strona = 1, naStrone = 10) }
+                        .onSuccess { lista ->
+                            powiadomienia = lista.powiadomienia
+                            liczbaNieprzeczytanych = lista.nieprzeczytane
+                            czyWiecejPowiadomien = lista.czyWiecej
+                            stronaPowiadomien = 1
+                            if (lista.nieprzeczytane > 0) {
+                                val marked = apiResult { ApiClient.api.oznaczPrzeczytane() }
+                                if (marked.isSuccess) {
+                                    powiadomienia = powiadomienia.map { it.copy(przeczytane = true) }
+                                    liczbaNieprzeczytanych = 0
+                                }
+                            }
+                        }
+                        .onFailure { bladPowiadomien = komunikatBledu(it) }
+                    ladowaniePowiadomien = false
+                }
             }
         )
 
         Spacer(Modifier.height(10.dp))
 
-        KartaAktualnychWarunkow(podsumowanie = podsumowanie)
+        KartaAktualnychWarunkow(
+            podsumowanie = podsumowanie
+        )
 
         Spacer(Modifier.height(14.dp))
 
@@ -149,7 +238,12 @@ fun PogodaScreen() {
 
         Spacer(Modifier.height(22.dp))
 
-        SekcjaPrognozyDlugoterminowej(onSzczegoly = { pokazSzczegoly = true })
+        SekcjaPrognozyDlugoterminowej(
+            dni = daneEkranu?.prognozaDni?.dni ?: if (daneEkranu == null) null else emptyList(),
+            jednostkaTemperatury = jednostkaTemperatury,
+            onSzczegoly = { dni -> wybranyDzien = dni.firstOrNull() },
+            onDzienClick = { wybranyDzien = it }
+        )
 
         Spacer(Modifier.height(20.dp))
 
@@ -157,13 +251,25 @@ fun PogodaScreen() {
             wybranaAktywnosc = aktywnosc,
             zapisywanie = zapisywanieAktywnosci,
             blad = bladAktywnosci,
-            onEdytuj = { pokazEdycje = true },
+            onEdytuj = onEdytuj,
             onWybor = { nowaAktywnosc ->
-                if (nowaAktywnosc != aktywnosc) {
+                if (!zapisywanieAktywnosci && nowaAktywnosc != aktywnosc) {
+                    val poprzednia = aktywnosc
                     aktywnosc = nowaAktywnosc
-                    PogodaRepository.zapiszAktywnosc(context, nowaAktywnosc)
                     bladAktywnosci = null
-                    scope.launch { odswiezPogode() }
+                    scope.launch {
+                        zapisywanieAktywnosci = true
+                        apiResult {
+                            ApiClient.api.edytujUstawienia(EdycjaUstawien(aktywnosc = nowaAktywnosc))
+                        }.onSuccess {
+                            aktywnosc = it.aktywnosc.lowercase()
+                            odswiezPogode()
+                        }.onFailure {
+                            aktywnosc = poprzednia
+                            bladAktywnosci = komunikatBledu(it)
+                        }
+                        zapisywanieAktywnosci = false
+                    }
                 }
             }
         )
@@ -172,14 +278,13 @@ fun PogodaScreen() {
 
         val punktyPrognozy = daneEkranu?.prognoza?.godziny?.map {
             PunktPrognozy(godzina = krotkaGodzina(it.godzina), ocena = it.ocena)
-        }.orEmpty().ifEmpty { punktyPodgladu() }
+        }.orEmpty()
         val najlepszySurowy = daneEkranu?.prognoza?.najlepsza
         val najlepszyIndeks = najlepszySurowy?.let { najlepsza ->
             daneEkranu?.prognoza?.godziny?.indexOfFirst { it.godzina == najlepsza.godzina }
                 ?.takeIf { it >= 0 }
-        } ?: if (daneEkranu?.prognoza == null) 12 else null
+        }
         val najlepszaGodzina = najlepszySurowy?.godzina?.let(::krotkaGodzina)
-            ?: if (daneEkranu?.prognoza == null) "17:00" else null
         val okno = najlepszaGodzina?.let(::oknoNajlepszejPory) ?: ""
 
         SekcjaPrognozy24h(
@@ -207,10 +312,10 @@ fun PogodaScreen() {
                     OutlinedTextField(
                         value = zapytanieMiasta,
                         onValueChange = {
-                            zapytanieMiasta = it
-                            wynikiMiast = emptyList()
-                            bladMiasta = null
-                        },
+                        zapytanieMiasta = it
+                        wynikiMiast = emptyList()
+                        bladMiasta = null
+                    },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Szukaj miejscowości") },
                         singleLine = true
@@ -218,11 +323,14 @@ fun PogodaScreen() {
                     Button(
                         onClick = {
                             if (zapytanieMiasta.trim().length >= 2 && !szukanieMiasta) {
-                                szukanieMiasta = true
-                                bladMiasta = null
-                                wynikiMiast = PogodaRepository.szukajMiejscowosci(zapytanieMiasta.trim())
-                                if (wynikiMiast.isEmpty()) bladMiasta = "Nie znaleziono miejscowości w danych demonstracyjnych."
-                                szukanieMiasta = false
+                                scope.launch {
+                                    szukanieMiasta = true
+                                    bladMiasta = null
+                                    apiResult { ApiClient.api.szukajMiejscowosci(zapytanieMiasta.trim()) }
+                                        .onSuccess { wynikiMiast = it }
+                                        .onFailure { bladMiasta = komunikatBledu(it) }
+                                    szukanieMiasta = false
+                                }
                             }
                         },
                         enabled = zapytanieMiasta.trim().length >= 2 && !szukanieMiasta,
@@ -231,9 +339,9 @@ fun PogodaScreen() {
                         if (szukanieMiasta) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                         else Text("Szukaj")
                     }
-                    bladMiasta?.let { Text(it, color = Color(0xFFB54747), fontSize = 12.sp) }
+                    bladMiasta?.let { Text(it, color = kk().czerwony, fontSize = px(12f)) }
                     if (wynikiMiast.isNotEmpty()) {
-                        Text("Wyniki wyszukiwania", color = PogodaSzary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Wyniki wyszukiwania", color = PogodaSzary, fontSize = px(11f), fontWeight = FontWeight.SemiBold)
                         wynikiMiast.forEach { miasto ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -252,11 +360,18 @@ fun PogodaScreen() {
                                     }.padding(vertical = 6.dp)
                                 ) {
                                     Text(miasto.nazwa, color = PogodaTekst, fontWeight = FontWeight.Medium)
-                                    miasto.wojewodztwo?.let { Text(it, color = PogodaSzary, fontSize = 11.sp) }
+                                    miasto.wojewodztwo?.let { Text(it, color = PogodaSzary, fontSize = px(11f)) }
                                 }
                                 TextButton(onClick = {
-                                    ulubioneMiejsca = PogodaRepository.dodajUlubione(context, miasto)
-                                    bladMiasta = "Dodano do ulubionych."
+                                    scope.launch {
+                                        apiResult {
+                                            ApiClient.api.dodajMiejsce(
+                                                NoweMiejsce(miasto.nazwa, miasto.lat, miasto.lon)
+                                            )
+                                        }.onSuccess {
+                                            ulubioneMiejsca = ulubioneMiejsca + it
+                                        }.onFailure { bladMiasta = komunikatBledu(it) }
+                                    }
                                 }) { Text("Zapisz") }
                             }
                         }
@@ -266,13 +381,17 @@ fun PogodaScreen() {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Ulubione miejsca", color = PogodaSzary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Ulubione miejsca", color = PogodaSzary, fontSize = px(11f), fontWeight = FontWeight.SemiBold)
                         TextButton(onClick = {
-                            ulubioneMiejsca = PogodaRepository.wczytajUlubione(context)
+                            scope.launch {
+                                apiResult { ApiClient.api.miejsca() }
+                                    .onSuccess { ulubioneMiejsca = it }
+                                    .onFailure { bladMiasta = komunikatBledu(it) }
+                            }
                         }) { Text("Odśwież") }
                     }
                     if (ulubioneMiejsca.isEmpty()) {
-                        Text("Brak zapisanych miejsc.", color = PogodaSzary, fontSize = 11.sp)
+                        Text("Brak zapisanych miejsc lub brak dostępu do konta.", color = PogodaSzary, fontSize = px(11f))
                     } else {
                         ulubioneMiejsca.forEach { miejsce ->
                             Text(
@@ -309,6 +428,10 @@ fun PogodaScreen() {
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (ladowaniePowiadomien) {
+                        CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+                    }
+                    bladPowiadomien?.let { Text(it, color = kk().czerwony, fontSize = px(12f)) }
                     if (!ladowaniePowiadomien && powiadomienia.isEmpty() && bladPowiadomien == null) {
                         Text("Brak powiadomień.", color = PogodaSzary)
                     }
@@ -317,15 +440,34 @@ fun PogodaScreen() {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(if (powiadomienie.przeczytane) Color.White else Color(0xFFEFF8F2))
+                                .background(if (powiadomienie.przeczytane) PogodaKarta else PogodaPasek)
                                 .border(1.dp, PogodaRamka, RoundedCornerShape(10.dp))
                                 .padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Text(powiadomienie.tytul ?: "AirMove", color = PogodaTekst, fontWeight = FontWeight.SemiBold)
-                            Text(powiadomienie.tresc.orEmpty(), color = PogodaSzary, fontSize = 12.sp)
-                            Text(powiadomienie.wyslano.replace('T', ' ').take(16), color = PogodaSzary, fontSize = 10.sp)
+                            Text(powiadomienie.tresc.orEmpty(), color = PogodaSzary, fontSize = px(12f))
+                            Text(powiadomienie.wyslano.replace('T', ' ').take(16), color = PogodaSzary, fontSize = px(10f))
                         }
+                    }
+                    if (czyWiecejPowiadomien) {
+                        TextButton(
+                            onClick = {
+                                scope.launch {
+                                    ladowaniePowiadomien = true
+                                    val nextPage = stronaPowiadomien + 1
+                                    apiResult { ApiClient.api.powiadomienia(strona = nextPage, naStrone = 10) }
+                                        .onSuccess {
+                                            powiadomienia = powiadomienia + it.powiadomienia
+                                            stronaPowiadomien = nextPage
+                                            czyWiecejPowiadomien = it.czyWiecej
+                                        }
+                                        .onFailure { bladPowiadomien = komunikatBledu(it) }
+                                    ladowaniePowiadomien = false
+                                }
+                            },
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        ) { Text("Pokaż więcej") }
                     }
                 }
             },
@@ -333,32 +475,47 @@ fun PogodaScreen() {
         )
     }
 
-    if (pokazSzczegoly) {
+    wybranyDzien?.let { dzien ->
         AlertDialog(
-            onDismissRequest = { pokazSzczegoly = false },
-            title = { Text("Prognoza długoterminowa", color = PogodaTekst) },
+            onDismissRequest = { wybranyDzien = null },
+            title = { Text("${dzien.dzien} · ${dzien.opis}", color = PogodaTekst) },
             text = {
-                Text(
-                    "Demo.",
-                    color = PogodaSzary
-                )
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Ocena dnia: ${dzien.ocena}/100", color = PogodaZielonyCiemny, fontWeight = FontWeight.Bold)
+                    Text(
+                        dzien.najlepszaGodzina?.let { "Najlepsza pora na aktywność: $it" }
+                            ?: "Brak zalecanej pory na aktywność (ocena dnia poniżej 50 punktów).",
+                        color = PogodaTekst
+                    )
+                    Text(
+                        "Temperatura: ${formatTemperatura(dzien.tempMin.toDouble(), jednostkaTemperatury)} – ${formatTemperatura(dzien.tempMax.toDouble(), jednostkaTemperatury)}",
+                        color = PogodaSzary
+                    )
+                    Text("Szansa opadów: ${dzien.szansaDeszczu}%", color = PogodaSzary)
+                    Text("Maksymalny wiatr: ${formatWiatr(dzien.wiatrMax.toDouble(), jednostkaWiatru)}", color = PogodaSzary)
+                    Text("PM2.5: ${dzien.pm25?.let { "$it µg/m³" } ?: "brak danych"}", color = PogodaSzary)
+                    Text("Alergen: ${dzien.najgorszyPylek ?: "brak istotnego alergenu"}", color = PogodaSzary)
+                    if (dzien.powody.isNotEmpty()) {
+                        Text("Co obniża ocenę", color = PogodaTekst, fontWeight = FontWeight.SemiBold)
+                        dzien.powody.forEach { powod ->
+                            Text("${nazwaCzynnika(powod.czynnik)}: −${powod.obnizenie} pkt", color = PogodaSzary)
+                        }
+                    }
+                    if (dzien.godziny.isNotEmpty()) {
+                        Text("Ocena w ciągu dnia", color = PogodaTekst, fontWeight = FontWeight.SemiBold)
+                        dzien.godziny.forEach { godzina ->
+                            Text("${godzina.godzina}  ·  ${godzina.ocena}/100", color = PogodaSzary)
+                        }
+                    }
+                }
             },
-            confirmButton = { TextButton(onClick = { pokazSzczegoly = false }) { Text("Rozumiem") } }
+            confirmButton = { TextButton(onClick = { wybranyDzien = null }) { Text("Zamknij") } }
         )
     }
 
-    if (pokazEdycje) {
-        AlertDialog(
-            onDismissRequest = { pokazEdycje = false },
-            title = { Text("Dostosuj ocenę", color = PogodaTekst) },
-            text = {
-                Text(
-                    "Demo",
-                    color = PogodaSzary
-                )
-            },
-            confirmButton = { TextButton(onClick = { pokazEdycje = false }) { Text("Zamknij") } }
-        )
     }
 }
 
@@ -368,48 +525,42 @@ private fun BrakPolaczeniaBanner(
     ladowanie: Boolean,
     onPonow: () -> Unit
 ) {
+    val k = kk()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(30.dp)
             .clip(RoundedCornerShape(11.dp))
-            .background(Color(0xFFFFF8E3))
-            .border(1.dp, Color(0xFFEAD99A), RoundedCornerShape(11.dp))
+            .background(k.pomaranczowyTlo)
+            .border(1.dp, k.pomaranczowy, RoundedCornerShape(11.dp))
             .padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (ladowanie) {
-            CircularProgressIndicator(Modifier.size(15.dp), color = Color(0xFFE0B53C), strokeWidth = 2.dp)
+            CircularProgressIndicator(Modifier.size(15.dp), color = k.pomaranczowy, strokeWidth = 2.dp)
         } else {
             Box(
-                modifier = Modifier.size(15.dp).clip(CircleShape).background(Color(0xFFE0B53C)),
+                modifier = Modifier.size(15.dp).clip(CircleShape).background(k.pomaranczowy),
                 contentAlignment = Alignment.Center
             ) {
-                Text("!", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("!", color = Color.White, fontSize = px(10f), fontWeight = FontWeight.Bold)
             }
         }
         Text(
             text = tekst,
-            color = Color(0xFF78682F),
-            fontSize = 8.sp,
+            color = k.pomaranczowy,
+            fontSize = px(8f),
             modifier = Modifier.weight(1f).padding(start = 7.dp),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         Text(
             text = "Ponów",
-            color = Color(0xFF806A28),
-            fontSize = 8.sp,
+            color = k.pomaranczowy,
+            fontSize = px(8f),
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.clickable(
-                enabled = !ladowanie,
-                onClick = onPonow
-            ).padding(
-                start = 8.dp,
-                top = 7.dp,
-                bottom = 7.dp
-            )
-            )
+            modifier = Modifier.clickable(enabled = !ladowanie, onClick = onPonow).padding(start = 8.dp, top = 7.dp, bottom = 7.dp)
+        )
     }
 }
 
@@ -426,7 +577,7 @@ private fun NaglowekPogody(
             Text(
                 text = "DZIEŃ DOBRY, ${imie.uppercase()}",
                 color = PogodaSzary,
-                fontSize = 9.sp,
+                fontSize = px(9f),
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.35.sp
             )
@@ -441,13 +592,13 @@ private fun NaglowekPogody(
                 Text(
                     text = lokalizacja,
                     color = PogodaTekst,
-                    fontSize = 13.sp,
+                    fontSize = px(13f),
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(start = 5.dp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text("  ⌄", color = PogodaSzary, fontSize = 14.sp)
+                Text("  ⌄", color = PogodaSzary, fontSize = px(14f))
             }
         }
 
@@ -456,7 +607,7 @@ private fun NaglowekPogody(
                 .size(38.dp)
                 .shadow(3.dp, CircleShape, ambientColor = Color(0x14000000), spotColor = Color(0x14000000))
                 .clip(CircleShape)
-                .background(Color.White)
+                .background(PogodaKarta)
                 .border(1.dp, PogodaRamka, CircleShape)
                 .clickable(onClick = onPowiadomieniaClick),
             contentAlignment = Alignment.Center
@@ -508,9 +659,9 @@ private fun KartaAktualnychWarunkow(podsumowanie: PodsumowaniePogody) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.size(5.dp).clip(CircleShape).background(Color(0xFF9FE1C0)))
-                Text("  Warunki teraz", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Medium)
+                Text("  Warunki teraz", color = Color.White, fontSize = px(8f), fontWeight = FontWeight.Medium)
             }
-            Text("Aktualizacja ${podsumowanie.godzinaAktualizacji}", color = Color(0xFFD4EEE2), fontSize = 7.sp)
+            Text("Aktualizacja ${podsumowanie.godzinaAktualizacji}", color = Color(0xFFD4EEE2), fontSize = px(7f))
         }
 
         Spacer(Modifier.height(15.dp))
@@ -524,21 +675,21 @@ private fun KartaAktualnychWarunkow(podsumowanie: PodsumowaniePogody) {
                 modifier = Modifier.weight(1f).padding(start = 15.dp),
                 verticalArrangement = Arrangement.Center
             ) {
-                Text(podsumowanie.kategoria, color = Color(0xFFB5E5CE), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.35.sp)
+                Text(podsumowanie.kategoria, color = Color(0xFFB5E5CE), fontSize = px(8f), fontWeight = FontWeight.Bold, letterSpacing = 0.35.sp)
                 Spacer(Modifier.height(5.dp))
                 Text(
                     podsumowanie.rekomendacja,
                     color = Color.White,
-                    fontSize = 15.sp,
-                    lineHeight = 17.sp,
+                    fontSize = px(15f),
+                    lineHeight = px(17f),
                     fontWeight = FontWeight.Medium
                 )
                 Spacer(Modifier.height(5.dp))
                 Text(
                     podsumowanie.opis,
                     color = Color(0xFFD4EEE2),
-                    fontSize = 8.sp,
-                    lineHeight = 11.sp,
+                    fontSize = px(8f),
+                    lineHeight = px(11f),
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -561,21 +712,21 @@ private fun KartaAktualnychWarunkow(podsumowanie: PodsumowaniePogody) {
 }
 
 @Composable
-private fun OcenaWKole(ocena: Int, modifier: Modifier = Modifier) {
+private fun OcenaWKole(ocena: Int?, modifier: Modifier = Modifier) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
             drawCircle(color = Color(0x45FFFFFF), style = Stroke(width = 5.dp.toPx()))
             drawArc(
                 color = Color(0xFFE0F5E9),
                 startAngle = -90f,
-                sweepAngle = 360f * ocena.coerceIn(0, 100) / 100f,
+                sweepAngle = 360f * (ocena ?: 0).coerceIn(0, 100) / 100f,
                 useCenter = false,
                 style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
             )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy((-2).dp)) {
-            Text(ocena.toString(), color = Color.White, fontSize = 25.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold)
-            Text("/ 100", color = Color(0xFFB8E8D0), fontSize = 7.sp)
+            Text(ocena?.toString() ?: "—", color = Color.White, fontSize = px(25f), lineHeight = px(27f), fontWeight = FontWeight.Bold)
+            Text("/ 100", color = Color(0xFFB8E8D0), fontSize = px(7f))
         }
     }
 }
@@ -588,37 +739,49 @@ private fun MiniWarunek(
     modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = modifier.padding(horizontal = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
+        modifier = modifier.padding(horizontal = 2.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.Top
     ) {
-        Box(modifier = Modifier.size(width = 18.dp, height = 22.dp), contentAlignment = Alignment.Center) {
-            PogodaIkona(ikona, Color(0xFFD5F0E2), 14.dp)
-        }
-        Column(
-            modifier = Modifier.padding(start = 5.dp),
-            verticalArrangement = Arrangement.spacedBy(1.dp)
-        ) {
-            Text(etykieta, color = Color(0xFFB5E2CE), fontSize = 7.sp, maxLines = 1)
-            Text(wartosc, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        PogodaIkona(ikona, Color(0xFFD5F0E2), 14.dp, modifier = Modifier.padding(top = 1.dp))
+        Spacer(Modifier.width(4.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+            Text(
+                etykieta,
+                color = Color(0xFFB5E2CE),
+                fontSize = px(8f),
+                lineHeight = px(9f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                wartosc,
+                color = Color.White,
+                fontSize = px(9f),
+                lineHeight = px(10f),
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
 
 @Composable
 private fun SeparatorWarunku() {
-    Box(Modifier.width(1.dp).height(29.dp).background(Color(0x35FFFFFF)))
+    Box(Modifier.width(1.dp).height(33.dp).background(Color(0x35FFFFFF)))
 }
 
 @Composable
-private fun KartaCzynnikow(czynniki: List<DemoCzynnikPogody>, ocena: Int) {
+private fun KartaCzynnikow(czynniki: List<CzynnikPogody>, ocena: Int?) {
+    val k = kk()
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(PogodaKarta)
-            .border(1.dp, PogodaRamka, RoundedCornerShape(20.dp))
-            .padding(horizontal = 12.dp, vertical = 11.dp)
+            .border(1.dp, PogodaRamka, RoundedCornerShape(18.dp))
+            .padding(horizontal = 13.dp, vertical = 13.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -626,15 +789,15 @@ private fun KartaCzynnikow(czynniki: List<DemoCzynnikPogody>, ocena: Int) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("SZCZEGÓŁY WYNIKU", color = PogodaSzary, fontSize = 8.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.4.sp)
-                Text("Co wpływa na ocenę", color = PogodaTekst, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text("SZCZEGÓŁY WYNIKU", color = PogodaSzary, fontSize = px(8f), fontWeight = FontWeight.Medium, letterSpacing = 0.4.sp)
+                Text("Co wpływa na ocenę", color = PogodaTekst, fontSize = px(14f), fontWeight = FontWeight.Medium)
             }
             Text(
-                "$ocena / 100",
-                color = PogodaZielonyCiemny,
-                fontSize = 8.sp,
+                ocena?.let { "$it / 100" } ?: "— / 100",
+                color = k.akcentTekst,
+                fontSize = px(8f),
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFFE9F7EF)).padding(horizontal = 8.dp, vertical = 6.dp)
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(k.akcentTlo).padding(horizontal = 8.dp, vertical = 6.dp)
             )
         }
 
@@ -645,14 +808,14 @@ private fun KartaCzynnikow(czynniki: List<DemoCzynnikPogody>, ocena: Int) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(11.dp))
-                        .background(Color(0xFFFFFBEF))
-                        .border(1.dp, Color(0xFFE8D99F), RoundedCornerShape(11.dp))
+                        .background(k.pomaranczowyTlo)
+                        .border(1.dp, k.pomaranczowy, RoundedCornerShape(11.dp))
                         .padding(horizontal = 8.dp, vertical = 6.dp)
                 ) {
                     WierszCzynnika(czynnik)
                     czynnik.opis?.let {
                         Spacer(Modifier.height(3.dp))
-                        Text(it, color = Color(0xFF9B7726), fontSize = 7.sp, fontWeight = FontWeight.Medium)
+                        Text(it, color = k.pomaranczowy, fontSize = px(8f), fontWeight = FontWeight.Medium)
                     }
                 }
             } else {
@@ -664,11 +827,11 @@ private fun KartaCzynnikow(czynniki: List<DemoCzynnikPogody>, ocena: Int) {
 }
 
 @Composable
-private fun WierszCzynnika(czynnik: DemoCzynnikPogody, modifier: Modifier = Modifier) {
+private fun WierszCzynnika(czynnik: CzynnikPogody, modifier: Modifier = Modifier) {
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1.05f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(czynnik.nazwa, color = PogodaTekst, fontSize = 8.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(czynnik.szczegoly, color = PogodaSzary, fontSize = 7.sp)
+            Text(czynnik.nazwa, color = PogodaTekst, fontSize = px(9f), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(czynnik.szczegoly, color = PogodaSzary, fontSize = px(8f))
         }
         PogodaPasekPostepu(
             wartosc = czynnik.wartoscPaska,
@@ -679,7 +842,12 @@ private fun WierszCzynnika(czynnik: DemoCzynnikPogody, modifier: Modifier = Modi
 }
 
 @Composable
-private fun SekcjaPrognozyDlugoterminowej(onSzczegoly: () -> Unit) {
+private fun SekcjaPrognozyDlugoterminowej(
+    dni: List<DzienPrognozy>?,
+    jednostkaTemperatury: String,
+    onSzczegoly: (List<DzienPrognozy>) -> Unit,
+    onDzienClick: (DzienPrognozy) -> Unit
+) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -687,24 +855,46 @@ private fun SekcjaPrognozyDlugoterminowej(onSzczegoly: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("PROGNOZA DŁUGOTERMINOWA", color = PogodaSzary, fontSize = 9.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.45.sp)
-                Text("Najbliższe dni", color = PogodaTekst, fontSize = 16.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium)
+                Text("PROGNOZA DŁUGOTERMINOWA", color = PogodaSzary, fontSize = px(9f), fontWeight = FontWeight.Medium, letterSpacing = 0.45.sp)
+                Text("Najbliższe dni", color = PogodaTekst, fontSize = px(16f), lineHeight = px(19f), fontWeight = FontWeight.Medium)
             }
-            Text(
-                "Szczegóły  ›",
-                color = PogodaZielonyCiemny,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clickable(onClick = onSzczegoly).padding(5.dp)
-            )
+            dni?.takeIf { it.isNotEmpty() }?.let { dostepneDni ->
+                Text(
+                    "Szczegóły  ›",
+                    color = PogodaZielonyCiemny,
+                    fontSize = px(10f),
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { onSzczegoly(dostepneDni) }.padding(5.dp)
+                )
+            }
         }
         KartaBiala {
-            // Backend nie udostępnia jeszcze prognozy dziennej na 5 dni.
-            // Te wiersze pozostają makietą do czasu dodania endpointu.
-            PogodaDemoData.dni.forEachIndexed { index, dzien ->
-                WierszPrognozyDnia(dzien)
-                if (index != PogodaDemoData.dni.lastIndex) {
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFEDF1EE)))
+            when {
+                dni == null -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        CircularProgressIndicator(Modifier.size(16.dp), color = PogodaZielony, strokeWidth = 2.dp)
+                        Text("  Ładowanie prognozy...", color = PogodaSzary, fontSize = px(9f))
+                    }
+                }
+                dni.isEmpty() -> {
+                    Text(
+                        "Prognoza na najbliższe dni jest teraz niedostępna.",
+                        color = PogodaSzary,
+                        fontSize = px(9f),
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 16.dp)
+                    )
+                }
+                else -> {
+                    dni.forEachIndexed { index, dzien ->
+                        WierszPrognozyDnia(dzien, jednostkaTemperatury) { onDzienClick(dzien) }
+                        if (index != dni.lastIndex) {
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(PogodaRamka))
+                        }
+                    }
                 }
             }
         }
@@ -712,31 +902,58 @@ private fun SekcjaPrognozyDlugoterminowej(onSzczegoly: () -> Unit) {
 }
 
 @Composable
-private fun WierszPrognozyDnia(dzien: DemoPrognozaDnia) {
+private fun WierszPrognozyDnia(dzien: DzienPrognozy, jednostkaTemperatury: String, onClick: () -> Unit) {
+    val k = kk()
     Row(
-        modifier = Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 10.dp),
+        modifier = Modifier.fillMaxWidth().height(50.dp).clickable(onClick = onClick).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(dzien.dzien, color = PogodaTekst, fontSize = 9.sp, fontWeight = FontWeight.Medium)
-            Text(dzien.opis, color = PogodaSzary, fontSize = 7.sp)
+            Text(dzien.dzien, color = PogodaTekst, fontSize = px(9f), fontWeight = FontWeight.Medium)
+            val pora = dzien.najlepszaGodzina?.let { " · Najlepiej: $it" } ?: " · Brak dobrej pory"
+            Text(dzien.opis + pora, color = PogodaSzary, fontSize = px(8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box(Modifier.width(30.dp), contentAlignment = Alignment.Center) {
-            when (dzien.pogoda) {
-                DemoTypPogody.SLONCE -> PogodaIkona("sun", Color(0xFFE4B84F), 16.dp)
-                DemoTypPogody.CHMURY -> PogodaIkona("cloud", Color(0xFF9DB9AE), 18.dp)
-                DemoTypPogody.DESZCZ -> PogodaIkona("cloudRain", Color(0xFF9DB9AE), 18.dp)
+            val ikona = when (dzien.ikona.lowercase(Locale.ROOT)) {
+                "slonce" -> "sun"
+                "deszcz" -> "cloudRain"
+                "burza" -> "storm"
+                "mgla" -> "fog"
+                "snieg" -> "snow"
+                "chmury" -> "cloud"
+                else -> "cloud"
             }
+            val kolorIkony = if (ikona == "sun") Color(0xFFE4B84F) else PogodaSzary
+            PogodaIkona(ikona, kolorIkony, 18.dp)
         }
-        Text(dzien.temperatura, color = PogodaTekst, fontSize = 10.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(31.dp))
-        Text(dzien.minimum, color = PogodaSzary, fontSize = 7.sp, modifier = Modifier.width(22.dp))
+        Text(
+            formatTemperatura(dzien.tempMax.toDouble(), jednostkaTemperatury),
+            color = PogodaTekst,
+            fontSize = px(9f),
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.width(38.dp)
+        )
+        Text(
+            formatTemperatura(dzien.tempMin.toDouble(), jednostkaTemperatury),
+            color = PogodaSzary,
+            fontSize = px(8f),
+            modifier = Modifier.width(34.dp)
+        )
         Text(
             dzien.ocena.toString(),
-            color = if (dzien.ocena >= 80) PogodaZielonyCiemny else Color(0xFF9A762D),
-            fontSize = 8.sp,
+            color = when {
+                dzien.ocena >= 80 -> k.akcentTekst
+                dzien.ocena >= 50 -> k.pomaranczowy
+                else -> k.czerwony
+            },
+            fontSize = px(8f),
             fontWeight = FontWeight.Bold,
             modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                .background(if (dzien.ocena >= 80) Color(0xFFE7F5ED) else Color(0xFFFFF2D5))
+                .background(when {
+                    dzien.ocena >= 80 -> k.akcentTlo
+                    dzien.ocena >= 50 -> k.pomaranczowyTlo
+                    else -> k.czerwonyTlo
+                })
                 .padding(horizontal = 8.dp, vertical = 6.dp)
         )
     }
@@ -757,10 +974,10 @@ private fun SekcjaAktywnosci(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("DOPASUJ OCENĘ", color = PogodaSzary, fontSize = 8.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.4.sp)
-                Text("Co planujesz?", color = PogodaTekst, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text("DOPASUJ OCENĘ", color = PogodaSzary, fontSize = px(8f), fontWeight = FontWeight.Medium, letterSpacing = 0.4.sp)
+                Text("Co planujesz?", color = PogodaTekst, fontSize = px(15f), fontWeight = FontWeight.Medium)
             }
-            Text("Edytuj", color = PogodaZielonyCiemny, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onEdytuj).padding(5.dp))
+            Text("Edytuj", color = PogodaZielonyCiemny, fontSize = px(9f), fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onEdytuj).padding(5.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             PrzyciskAktywnosci("Bieganie", "runner", wybranaAktywnosc == "bieganie", Modifier.weight(1.15f), zapisywanie) { onWybor("bieganie") }
@@ -768,9 +985,9 @@ private fun SekcjaAktywnosci(
             PrzyciskAktywnosci("Spacer", "walk", wybranaAktywnosc == "spacer", Modifier.weight(1f), zapisywanie) { onWybor("spacer") }
         }
         if (zapisywanie) {
-            Text("Zapisywanie ustawień...", color = PogodaSzary, fontSize = 9.sp)
+            Text("Zapisywanie ustawień...", color = PogodaSzary, fontSize = px(9f))
         } else if (blad != null) {
-            Text(blad, color = Color(0xFFB54747), fontSize = 9.sp)
+            Text(blad, color = kk().czerwony, fontSize = px(9f))
         }
     }
 }
@@ -784,22 +1001,23 @@ private fun PrzyciskAktywnosci(
     zablokowany: Boolean = false,
     onClick: () -> Unit
 ) {
+    val k = kk()
     Row(
         modifier = modifier
             .height(35.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (wybrany) Color(0xFFE9F7EF) else Color.White)
-            .border(if (wybrany) 1.5.dp else 1.dp, if (wybrany) PogodaZielony else PogodaRamka, RoundedCornerShape(12.dp))
+            .background(if (wybrany) k.akcentTlo else PogodaKarta)
+            .border(if (wybrany) 1.5.dp else 1.dp, if (wybrany) k.akcent else PogodaRamka, RoundedCornerShape(12.dp))
             .clickable(enabled = !zablokowany, onClick = onClick)
             .padding(horizontal = 7.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        PogodaIkona(ikona, if (wybrany) PogodaZielonyCiemny else PogodaSzary, 17.dp)
+        PogodaIkona(ikona, if (wybrany) k.akcentTekst else PogodaSzary, 17.dp)
         Text(
             nazwa,
-            color = if (wybrany) PogodaZielonyCiemny else PogodaSzary,
-            fontSize = 8.sp,
+            color = if (wybrany) k.akcentTekst else PogodaSzary,
+            fontSize = px(8f),
             fontWeight = if (wybrany) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             modifier = Modifier.padding(start = 4.dp)
@@ -814,6 +1032,7 @@ private fun SekcjaPrognozy24h(
     punkty: List<PunktPrognozy>,
     najlepszyIndeks: Int?
 ) {
+    val k = kk()
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -821,23 +1040,22 @@ private fun SekcjaPrognozy24h(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("PROGNOZA 24 GODZ.", color = PogodaSzary, fontSize = 8.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.4.sp)
+                Text("PROGNOZA 24 GODZ.", color = PogodaSzary, fontSize = px(8f), fontWeight = FontWeight.Medium, letterSpacing = 0.4.sp)
                 Text(
                     najlepszaGodzina?.let { "Najlepiej wyjść o $it" } ?: "Brak najlepszej godziny",
                     color = PogodaTekst,
-                    fontSize = 15.sp,
+                    fontSize = px(15f),
                     fontWeight = FontWeight.Medium
                 )
             }
             if (okno.isNotBlank()) {
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFFE9F7EF)).padding(horizontal = 7.dp, vertical = 4.dp)
-                ) {
-                    Text("Najlepsze okno", color = PogodaZielonyCiemny, fontSize = 7.sp, fontWeight = FontWeight.SemiBold)
-                    Text(okno, color = PogodaZielonyCiemny, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                }
+                Text(
+                    "Najlepsze okno · $okno",
+                    color = k.akcentTekst,
+                    fontSize = px(8f),
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(k.akcentTlo).padding(horizontal = 7.dp, vertical = 5.dp)
+                )
             }
         }
         Prognoza24hWykres(punkty = punkty, najlepszyIndeks = najlepszyIndeks)
@@ -846,9 +1064,11 @@ private fun SekcjaPrognozy24h(
 
 private fun utworzPodsumowanie(
     daneEkranu: PogodaDaneEkranu?,
-    alergie: List<AlergiaWybor>
+    alergie: List<AlergiaWybor>,
+    jednostkaTemperatury: String,
+    jednostkaWiatru: String
 ): PodsumowaniePogody {
-    val ocena = daneEkranu?.ocena?.ocena ?: PogodaDemoData.OCENA
+    val ocena: Int? = daneEkranu?.ocena?.ocena
     val pomiar = daneEkranu?.dane?.godziny?.firstOrNull()
     val powody = daneEkranu?.ocena?.powody.orEmpty()
     val strata = powody.associate { it.czynnik.lowercase() to it.obnizenie }
@@ -868,11 +1088,16 @@ private fun utworzPodsumowanie(
     val deszcz = pomiar?.szansaDeszczu
     val pylkiValue = pylkiWybrane?.second
 
-    val czynniki = if (pomiar == null) {
-        PogodaDemoData.czynniki
-    } else {
-        listOf(
-            DemoCzynnikPogody(
+    val czynniki = when {
+        pomiar == null -> listOf(
+            CzynnikPogody("Smog PM2.5 / PM10", "Brak danych", 0f, Color(0xFF53A982)),
+            CzynnikPogody("Pyłki", "Brak danych", 0f, Color(0xFFE2AD45)),
+            CzynnikPogody("Temperatura odczuwalna", "Brak danych", 0f, Color(0xFF53A982)),
+            CzynnikPogody("Wiatr", "Brak danych", 0f, Color(0xFF53A982)),
+            CzynnikPogody("Deszcz", "Brak danych", 0f, Color(0xFF65AFC2))
+        )
+        else -> listOf(
+            CzynnikPogody(
                 nazwa = "Smog PM2.5 / PM10",
                 szczegoly = "${pm25?.let(::liczba) ?: "—"} / ${pm10?.let(::liczba) ?: "—"} µg/m³",
                 wartoscPaska = pasekStraty(strata["smog"] ?: 0, maxStrata),
@@ -880,7 +1105,7 @@ private fun utworzPodsumowanie(
                 wyrozniony = najgorszy == "smog",
                 opis = if (najgorszy == "smog") "Najbardziej obniża: smog" else null
             ),
-            DemoCzynnikPogody(
+            CzynnikPogody(
                 nazwa = "Pyłki",
                 szczegoly = pylkiWybrane?.let { "${it.first}: ${liczba(it.second)} ziarna/m³" }
                     ?: if (alergie.none { it.wybrana }) "Brak wybranych alergenów" else "Brak danych",
@@ -889,23 +1114,23 @@ private fun utworzPodsumowanie(
                 wyrozniony = najgorszy == "pylki",
                 opis = if (najgorszy == "pylki") "Najbardziej obniża: ${pylkiWybrane?.first ?: "pyłki".lowercase()}" else null
             ),
-            DemoCzynnikPogody(
+            CzynnikPogody(
                 nazwa = "Temperatura odczuwalna",
-                szczegoly = temp?.let { "${liczba(it)}°C" } ?: "Brak danych",
+                szczegoly = temp?.let { formatTemperatura(it, jednostkaTemperatury) } ?: "Brak danych",
                 wartoscPaska = pasekStraty(strata["temperatura"] ?: 0, maxStrata),
                 kolorPaska = Color(0xFF53A982),
                 wyrozniony = najgorszy == "temperatura",
                 opis = if (najgorszy == "temperatura") "Najbardziej obniża: temperatura" else null
             ),
-            DemoCzynnikPogody(
+            CzynnikPogody(
                 nazwa = "Wiatr",
-                szczegoly = wiatr?.let { "${liczba(it)} km/h" } ?: "Brak danych",
+                szczegoly = wiatr?.let { formatWiatr(it, jednostkaWiatru) } ?: "Brak danych",
                 wartoscPaska = pasekStraty(strata["wiatr"] ?: 0, maxStrata),
                 kolorPaska = Color(0xFF53A982),
                 wyrozniony = najgorszy == "wiatr",
                 opis = if (najgorszy == "wiatr") "Najbardziej obniża: wiatr" else null
             ),
-            DemoCzynnikPogody(
+            CzynnikPogody(
                 nazwa = "Deszcz",
                 szczegoly = deszcz?.let { "${it}%" } ?: "Brak danych",
                 wartoscPaska = pasekStraty(strata["deszcz"] ?: 0, maxStrata),
@@ -916,22 +1141,29 @@ private fun utworzPodsumowanie(
         )
     }
 
+    // Progi prezentacji są zgodne z progami używanymi przez fuzzy/grade.py.
     val powietrzeText = when {
-        pm25 == null && pm10 == null -> if (pomiar == null) "Dobre" else "Brak danych"
-        max(pm25 ?: 0.0, pm10 ?: 0.0) <= 25.0 -> "Dobre"
-        max(pm25 ?: 0.0, pm10 ?: 0.0) <= 50.0 -> "Umiarkowane"
-        else -> "Wysokie"
+        pm25 == null && pm10 == null -> "Brak danych"
+        (pm25 ?: 0.0) >= 110.0 || (pm10 ?: 0.0) >= 150.0 -> "Bardzo wysokie"
+        (pm25 ?: 0.0) >= 75.0 || (pm10 ?: 0.0) >= 110.0 -> "Wysokie"
+        (pm25 ?: 0.0) >= 13.0 || (pm10 ?: 0.0) >= 20.0 -> "Umiarkowane"
+        else -> "Dobre"
     }
     val pylkiText = when {
-        pylkiValue == null -> if (alergie.none { it.wybrana }) "Niskie" else "Brak danych"
-        pylkiValue < 60.0 -> "Niskie"
-        pylkiValue < 100.0 -> "Umiarkowane"
-        else -> "Wysokie"
+        alergie.none { it.wybrana } -> "Nie dotyczy"
+        pylkiValue == null -> "Brak danych"
+        pylkiValue < 10.0 -> "Niskie"
+        pylkiValue < 30.0 -> "Umiarkowane"
+        pylkiValue < 60.0 -> "Wysokie"
+        else -> "Bardzo wysokie"
     }
 
     // Kategorie i treści są warstwą prezentacji. Progi należy zatwierdzić
     // wspólnie z osobą odpowiedzialną za logikę rozmytą.
+    val wymaganeLogowanie = daneEkranu?.komunikatBledu?.contains("401") == true
     val category = when {
+        ocena == null && wymaganeLogowanie -> "WYMAGANE LOGOWANIE"
+        ocena == null -> "BRAK OCENY"
         ocena >= 85 -> "BARDZO DOBRE"
         ocena >= 70 -> "DOBRE"
         ocena >= 50 -> "UMIARKOWANE"
@@ -939,6 +1171,8 @@ private fun utworzPodsumowanie(
         else -> "BARDZO SŁABE"
     }
     val recommendation = when {
+        ocena == null && wymaganeLogowanie -> "Zaloguj się, aby zobaczyć ocenę"
+        ocena == null -> "Ocena jest chwilowo niedostępna"
         ocena >= 85 -> "Idealna pora, żeby wyjść"
         ocena >= 70 -> "Dobra pora na aktywność"
         ocena >= 50 -> "Możesz wyjść, zachowaj ostrożność"
@@ -946,6 +1180,8 @@ private fun utworzPodsumowanie(
         else -> "Lepiej ograniczyć aktywność na zewnątrz"
     }
     val description = when {
+        ocena == null && wymaganeLogowanie -> "Zaloguj się, aby otrzymać ocenę dopasowaną do Twojego profilu."
+        ocena == null -> "Nie udało się pobrać oceny. Spróbuj ponownie później."
         ocena >= 85 -> "Powietrze i warunki sprzyjają aktywności."
         ocena >= 70 -> "Warunki są dość dobre dla wybranej aktywności."
         ocena >= 50 -> "Niektóre czynniki mogą obniżać komfort na zewnątrz."
@@ -955,15 +1191,15 @@ private fun utworzPodsumowanie(
 
     return PodsumowaniePogody(
         ocena = ocena,
-        godzinaAktualizacji = daneEkranu?.ocena?.godzina?.let(::krotkaGodzina)
-            ?: daneEkranu?.dane?.pobrano?.let(::krotkaGodzina)
-            ?: PogodaDemoData.GODZINA_AKTUALIZACJI,
+        godzinaAktualizacji = daneEkranu?.dane?.godziny?.firstOrNull()?.godzina?.let(::krotkaGodzina)
+            ?: daneEkranu?.ocena?.godzina?.let(::krotkaGodzina)
+            ?: "—",
         kategoria = category,
         rekomendacja = recommendation,
         opis = description,
         powietrze = powietrzeText,
         pylki = pylkiText,
-        deszcz = if (pomiar == null) "10%" else deszcz?.let { "$it%" } ?: "—",
+        deszcz = deszcz?.let { "$it%" } ?: "—",
         czynniki = czynniki
     )
 }
@@ -979,6 +1215,24 @@ private fun wartoscPylku(pomiar: pl.airmove.app.data.model.Godzina?, nazwa: Stri
         normalized.contains("oliw") -> pomiar?.pylkiOliwka
         else -> null
     }
+}
+
+private fun formatTemperatura(celsius: Double, jednostka: String): String {
+    val wartosc = if (jednostka == "F") (celsius * 9.0 / 5.0 + 32.0) else celsius
+    return "${wartosc.roundToInt()}°${if (jednostka == "F") "F" else "C"}"
+}
+
+private fun formatWiatr(kmh: Double, jednostka: String): String {
+    return if (jednostka == "ms") "${liczba(kmh / 3.6)} m/s" else "${liczba(kmh)} km/h"
+}
+
+private fun nazwaCzynnika(czynnik: String): String = when (czynnik.lowercase(Locale.ROOT)) {
+    "smog" -> "Smog"
+    "pylki" -> "Pyłki"
+    "temperatura" -> "Temperatura"
+    "wiatr" -> "Wiatr"
+    "deszcz" -> "Deszcz"
+    else -> czynnik
 }
 
 private fun pasekStraty(strata: Int, maxStrata: Int): Float =
@@ -1001,22 +1255,26 @@ private fun oknoNajlepszejPory(hour: String): String {
     }.getOrDefault("")
 }
 
-private fun punktyPodgladu(): List<PunktPrognozy> {
-    val start = LocalTime.of(16, 0)
-    return PogodaDemoData.godzinyOceny.mapIndexed { index, ocena ->
-        PunktPrognozy(start.plusHours(index.toLong()).format(DateTimeFormatter.ofPattern("HH:mm")), ocena.roundToInt())
-    }
-}
-
-
 private fun tekstStatusu(dane: PogodaDaneEkranu?, ladowanie: Boolean): String {
     if (ladowanie) return "Pobieranie aktualnych danych..."
     val error = dane?.komunikatBledu.orEmpty().lowercase(Locale.ROOT)
     return when {
         error.contains("401") || error.contains("403") -> "Zaloguj się, aby zobaczyć ocenę dopasowaną do profilu"
-        dane?.uzytoCache == true -> "Brak połączenia — ${PogodaRepository.wiekDanychTekst(dane.ostatniaAktualizacja)}"
+        dane?.uzytoCache == true -> "Część danych niedostępna — ${PogodaRepository.wiekDanychTekst(dane.ostatniaAktualizacja)}"
         dane?.maDane == true -> "Dane nieaktualne — ${PogodaRepository.wiekDanychTekst(dane.ostatniaAktualizacja)}"
-        else -> "Brak aktualnych danych pogodowych"
+        dane != null -> "Nie udało się pobrać danych z serwera — spróbuj ponownie"
+        else -> "Brak danych — sprawdź połączenie z serwerem i spróbuj ponownie"
+    }
+}
+
+
+private suspend fun <T> apiResult(block: suspend () -> T): Result<T> {
+    return try {
+        Result.success(block())
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        Result.failure(error)
     }
 }
 

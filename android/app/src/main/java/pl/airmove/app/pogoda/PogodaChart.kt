@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -35,8 +34,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import kotlin.math.max
+import pl.airmove.app.konto.px
 
 internal data class PunktPrognozy(
     val godzina: String,
@@ -61,7 +59,7 @@ internal fun Prognoza24hWykres(
         ) {
             if (punkty.size < 2) {
                 Box(Modifier.fillMaxWidth().height(116.dp), contentAlignment = Alignment.Center) {
-                    Text("Brak danych prognozy", color = PogodaSzary, fontSize = 10.sp)
+                    Text("Brak danych prognozy", color = PogodaSzary, fontSize = px(10f))
                 }
             } else {
                 Row(
@@ -72,9 +70,9 @@ internal fun Prognoza24hWykres(
                         modifier = Modifier.width(20.dp).height(112.dp),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("100", color = PogodaSzary, fontSize = 7.sp)
-                        Text("50", color = PogodaSzary, fontSize = 7.sp)
-                        Text("0", color = PogodaSzary, fontSize = 7.sp)
+                        Text("100", color = PogodaSzary, fontSize = px(7f))
+                        Text("50", color = PogodaSzary, fontSize = px(7f))
+                        Text("0", color = PogodaSzary, fontSize = px(7f))
                     }
 
                     BoxWithConstraints(
@@ -152,13 +150,15 @@ internal fun Prognoza24hWykres(
                                     val current = points[index]
                                     val next = points[index + 1]
                                     val afterNext = points[(index + 2).coerceAtMost(points.lastIndex)]
+                                    val minY = minOf(current.y, next.y)
+                                    val maxY = maxOf(current.y, next.y)
                                     val control1 = Offset(
                                         current.x + (next.x - previous.x) / 6f,
-                                        (current.y + (next.y - previous.y) / 6f).coerceIn(topInset, h - bottomInset)
+                                        (current.y + (next.y - previous.y) / 6f).coerceIn(minY, maxY)
                                     )
                                     val control2 = Offset(
                                         next.x - (afterNext.x - current.x) / 6f,
-                                        (next.y - (afterNext.y - current.y) / 6f).coerceIn(topInset, h - bottomInset)
+                                        (next.y - (afterNext.y - current.y) / 6f).coerceIn(minY, maxY)
                                     )
                                     cubicTo(control1.x, control1.y, control2.x, control2.y, next.x, next.y)
                                 }
@@ -209,12 +209,19 @@ internal fun Prognoza24hWykres(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(1.dp)
                         ) {
+                            Text(
+                                if (activeIndex == best) "Najlepszy wynik" else "Wybrana godzina",
+                                color = PogodaZielonyCiemny,
+                                fontSize = px(6f),
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1
+                            )
                             Column(
                                 modifier = Modifier.background(Color(0xFF32966D), RoundedCornerShape(7.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Text(punkty[activeIndex].ocena.toString(), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                Text(punkty[activeIndex].godzina, color = Color.White, fontSize = 6.sp)
+                                Text(punkty[activeIndex].ocena.toString(), color = Color.White, fontSize = px(10f), fontWeight = FontWeight.Bold)
+                                Text(punkty[activeIndex].godzina, color = Color.White, fontSize = px(6f))
                             }
                         }
                     }
@@ -231,7 +238,7 @@ internal fun Prognoza24hWykres(
                         Text(
                             text = punkty[index].godzina.take(2),
                             color = PogodaSzary,
-                            fontSize = 7.sp
+                            fontSize = px(7f)
                         )
                     }
                 }

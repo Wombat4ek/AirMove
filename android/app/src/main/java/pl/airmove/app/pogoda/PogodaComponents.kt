@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,15 +34,24 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import pl.airmove.app.konto.px
 
-internal val PogodaTlo = Color(0xFFF8FAF8)
-internal val PogodaKarta = Color(0xFFFFFFFF)
-internal val PogodaZielony = Color(0xFF269362)
-internal val PogodaZielonyCiemny = Color(0xFF147550)
-internal val PogodaTekst = Color(0xFF17312A)
-internal val PogodaSzary = Color(0xFF82928A)
-internal val PogodaRamka = Color(0xFFE3ECE6)
-internal val PogodaPasek = Color(0xFFEDF1EE)
+internal val PogodaTlo: Color
+    @Composable get() = MaterialTheme.colorScheme.background
+internal val PogodaKarta: Color
+    @Composable get() = MaterialTheme.colorScheme.surface
+internal val PogodaZielony: Color
+    @Composable get() = MaterialTheme.colorScheme.primary
+internal val PogodaZielonyCiemny: Color
+    @Composable get() = MaterialTheme.colorScheme.secondary
+internal val PogodaTekst: Color
+    @Composable get() = MaterialTheme.colorScheme.onSurface
+internal val PogodaSzary: Color
+    @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+internal val PogodaRamka: Color
+    @Composable get() = MaterialTheme.colorScheme.outlineVariant
+internal val PogodaPasek: Color
+    @Composable get() = MaterialTheme.colorScheme.surfaceVariant
 
 @Composable
 internal fun PogodaIkona(
@@ -136,6 +146,38 @@ internal fun PogodaIkona(
                 drawPath(path, kolor, style = stroke)
                 drawLine(kolor, Offset(s * 0.37f, s * 0.67f), Offset(s * 0.31f, s * 0.82f), s * 0.07f, cap = StrokeCap.Round)
                 drawLine(kolor, Offset(s * 0.64f, s * 0.67f), Offset(s * 0.58f, s * 0.82f), s * 0.07f, cap = StrokeCap.Round)
+            }
+            "fog" -> {
+                drawLine(kolor, Offset(s * 0.17f, s * 0.42f), Offset(s * 0.83f, s * 0.42f), s * 0.07f, cap = StrokeCap.Round)
+                drawLine(kolor, Offset(s * 0.10f, s * 0.58f), Offset(s * 0.74f, s * 0.58f), s * 0.07f, cap = StrokeCap.Round)
+                drawLine(kolor, Offset(s * 0.24f, s * 0.74f), Offset(s * 0.88f, s * 0.74f), s * 0.07f, cap = StrokeCap.Round)
+            }
+            "snow" -> {
+                val arms = listOf(0.0, 60.0, 120.0)
+                arms.forEach { degrees ->
+                    val angle = Math.toRadians(degrees)
+                    val dx = kotlin.math.cos(angle).toFloat() * s * 0.30f
+                    val dy = kotlin.math.sin(angle).toFloat() * s * 0.30f
+                    drawLine(kolor, Offset(cx - dx, cy - dy), Offset(cx + dx, cy + dy), s * 0.065f, cap = StrokeCap.Round)
+                }
+                drawCircle(kolor, s * 0.035f, Offset(cx, cy))
+            }
+            "storm" -> {
+                val cloud = Path().apply {
+                    moveTo(s * 0.15f, s * 0.52f)
+                    cubicTo(s * 0.08f, s * 0.49f, s * 0.10f, s * 0.33f, s * 0.25f, s * 0.31f)
+                    cubicTo(s * 0.30f, s * 0.13f, s * 0.58f, s * 0.14f, s * 0.64f, s * 0.32f)
+                    cubicTo(s * 0.82f, s * 0.27f, s * 0.91f, s * 0.44f, s * 0.82f, s * 0.54f)
+                    lineTo(s * 0.15f, s * 0.52f)
+                }
+                drawPath(cloud, kolor, style = stroke)
+                val bolt = Path().apply {
+                    moveTo(s * 0.55f, s * 0.55f)
+                    lineTo(s * 0.40f, s * 0.77f)
+                    lineTo(s * 0.53f, s * 0.77f)
+                    lineTo(s * 0.44f, s * 0.94f)
+                }
+                drawPath(bolt, kolor, style = Stroke(width = s * 0.085f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
             }
             "runner" -> {
                 drawCircle(kolor, s * 0.10f, Offset(s * 0.62f, s * 0.16f), style = stroke)
@@ -240,15 +282,15 @@ internal fun NaglowekSekcji(
             Text(
                 text = etykieta.uppercase(),
                 color = PogodaSzary,
-                fontSize = 9.sp,
+                fontSize = px(9f),
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.45.sp
             )
             Text(
                 text = tytul,
                 color = PogodaTekst,
-                fontSize = 16.sp,
-                lineHeight = 19.sp,
+                fontSize = px(16f),
+                lineHeight = px(19f),
                 fontWeight = FontWeight.Medium
             )
         }
@@ -257,10 +299,10 @@ internal fun NaglowekSekcji(
                 Text(
                     text = akcja,
                     color = PogodaZielonyCiemny,
-                    fontSize = 10.sp,
+                    fontSize = px(10f),
                     fontWeight = FontWeight.SemiBold
                 )
-                Text("  ›", color = PogodaZielony, fontSize = 18.sp)
+                Text("  ›", color = PogodaZielony, fontSize = px(18f))
             }
         }
     }
@@ -274,9 +316,9 @@ internal fun KartaBiala(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(PogodaKarta)
-            .border(1.dp, PogodaRamka, RoundedCornerShape(20.dp))
+            .border(1.dp, PogodaRamka, RoundedCornerShape(18.dp))
     ) {
         content()
     }
