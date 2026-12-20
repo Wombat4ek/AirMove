@@ -226,6 +226,27 @@ def edytuj_alergie(
 
     return moje_alergie(uzytkownik, db)
 
+#apka wola to po zmianie hasla w firebase
+@router.post("/haslo")
+def haslo_zmienione(
+    uzytkownik: Uzytkownik = Depends(aktualny_uzytkownik),
+    db: Session = Depends(get_db),
+):
+    log = Log(
+        uzytkownik_id=uzytkownik.id,
+        email=uzytkownik.email,
+        akcja="zmiana_hasla",
+        szczegoly="haslo zmienione w aplikacji",
+        czas=teraz_pl(),
+    )
+    db.add(log)
+    db.commit()
+
+    zapisz_i_wyslij(db, uzytkownik.id, "konto", "Zmiana hasła", "Hasło do Twojego konta zostało zmienione")
+
+    return {"komunikat": "Zapisano zmiane hasla"}
+
+
 #usuniecie konta z bazy i firebase
 @router.delete("/ja")
 def usun_konto(

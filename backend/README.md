@@ -34,6 +34,7 @@ W Androidzie wszystko jest w `data/api/AirMoveApi.kt` – wywołujesz np. `ApiCl
 | GET | /konto/ja | – | id, imie, email, telefon, rola, alergie |
 | PUT | /konto/ja | `{"imie"?, "telefon"?}` (imię max 50 zn., telefon 9–15 cyfr, może być +) | jak wyżej |
 | DELETE | /konto/ja | – | komunikat (usuwa też z Firebase) |
+| POST | /konto/haslo | – | komunikat (aplikacja woła po zmianie hasła w Firebase: log + powiadomienie) |
 | GET | /konto/ustawienia | – | aktywnosc, wrazliwosc_zimno/upal (1–3), wagi smog/pylki/temperatura/wiatr/deszcz (0–2), dobra_pora, zle_warunki, prog_oceny, cisza_od, cisza_do |
 | PUT | /konto/ustawienia | tylko pola do zmiany, np. `{"aktywnosc": "rower"}` | jak wyżej |
 | GET | /konto/alergie | – | lista `{id, nazwa, wybrana}` |
