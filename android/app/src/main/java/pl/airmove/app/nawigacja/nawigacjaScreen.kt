@@ -26,10 +26,11 @@ enum class Zakladka(val nazwa: String, val ikona: ImageVector) {
 fun AppNavigation() {
     //ktora zakladka jest wybrana - rememberSaveable pamieta ja np. po obrocie telefonu
     var wybrana by rememberSaveable { mutableStateOf(Zakladka.POGODA) }
+    var ukryjPasek by remember { mutableStateOf(false) }
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
+            if (!ukryjPasek) NavigationBar {
                 for (zakladka in Zakladka.values()) {
                     NavigationBarItem(
                         selected = wybrana == zakladka,
@@ -46,7 +47,7 @@ fun AppNavigation() {
             when (wybrana) {
                 Zakladka.POGODA -> PogodaScreen()
                 Zakladka.MAPA -> MapaScreen()
-                Zakladka.KONTO -> KontoScreen()
+                Zakladka.KONTO -> KontoScreen(onPodstrona = { ukryjPasek = it })
             }
         }
     }
