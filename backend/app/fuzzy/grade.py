@@ -32,7 +32,7 @@ PROGI_PM10 = (20, 80, 110, 150)   #ug/m3
 PROGI_PYLKI = (10, 30, 60, 100)   #ziarna/m3 - przyblizone, wspolne dla wszystkich pylkow
 PROGI_WIATR = (15, 30, 45, 60)    #km/h
 PROGI_DESZCZ = (20, 50, 80, 100)  #% szansy na deszcz
-PROGI_ZIMNO = (0, -8, -15, -22)   #st. C odczuwalnej - malejaco, bo im zimniej, tym gorzej
+PROGI_ZIMNO = (10, -8, -15, -22)  #st. C odczuwalnej - malejaco, bo im zimniej, tym gorzej (komfort 10-24 st.)
 PROGI_UPAL = (24, 28, 32, 36)     #st. C odczuwalnej
 
 #wrazliwosc 1-3 (2 = normalnie) przesuwa zbiory temperatury o tyle stopni na kazdy poziom,

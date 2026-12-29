@@ -136,6 +136,15 @@ class TestOcenyRozmytej(unittest.TestCase):
     def test_alergia_bez_kolumny_w_pomiarach_nie_wywala_bledu(self):
         self.assertEqual(ocena(a=alergie("Leszczyna"))[0], 100)
 
+    def test_chlod_3_do_5_stopni_lekko_obniza_ocene(self):
+        #zgloszenie z zespolu: przy 3-5 st. wychodzilo 100 - ma byc troche mniej, ale nadal dobrze
+        for temperatura in (3, 4, 5):
+            for aktywnosc in AKTYWNOSCI:
+                wynik, powody = ocena(pomiar(temp_odczuwalna=temperatura), ustawienia(aktywnosc=aktywnosc))
+                self.assertLess(wynik, 100)
+                self.assertGreaterEqual(wynik, 80)
+                self.assertEqual(powody[0]["czynnik"], "temperatura")
+
     def test_wrazliwosc_na_zimno_przesuwa_zbiory(self):
         p = pomiar(temp_odczuwalna=2)
         malo_wrazliwy, _ = ocena(p, ustawienia(wrazliwosc_zimno=1))
