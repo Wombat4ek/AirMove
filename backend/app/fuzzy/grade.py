@@ -12,11 +12,12 @@
 #
 #2. poziom - laczenie czynnikow:
 #   wejscia - najgorszy czynnik (najwieksza uciazliwosc) i suma uciazliwosci pozostalych czynnikow
-#   reguly z tabeli REGULY, np. JESLI najgorszy czynnik jest zly I pozostale sa male TO ocena 35
+#   reguly z tabeli REGULY, np. JESLI najgorszy czynnik jest zly I pozostale sa male TO ocena 40
 #   I (AND) = iloczyn, defuzyfikacja = srednia wazona -> ocena 0-100
 #
-#efekt: jeden bardzo zly czynnik sam mocno obniza ocene (np. duzy smog przy idealnej pogodzie),
-#a kilka srednio zlych czynnikow naraz obniza ja bardziej niz jeden
+#efekt: jeden bardzo zly czynnik sam mocno obniza ocene (np. duzy smog przy idealnej pogodzie), ale nie nizej
+#niz 25 - do zera ocena schodzi tylko wtedy, gdy kilka czynnikow jest zlych naraz;
+#kilka srednio zlych czynnikow naraz obniza ocene bardziej niz jeden
 
 INF = float("inf")
 
@@ -31,12 +32,13 @@ PROGI_PM25 = (13, 55, 75, 110)    #ug/m3
 PROGI_PM10 = (20, 80, 110, 150)   #ug/m3
 PROGI_PYLKI = (10, 30, 60, 100)   #ziarna/m3 - przyblizone, wspolne dla wszystkich pylkow
 PROGI_WIATR = (15, 30, 45, 60)    #km/h
-PROGI_DESZCZ = (20, 50, 80, 100)  #% szansy na deszcz
-PROGI_ZIMNO = (10, -8, -15, -22)  #st. C odczuwalnej - malejaco, bo im zimniej, tym gorzej (komfort 10-24 st.)
+PROGI_DESZCZ = (20, 50, 100, 150) #% szansy na deszcz - p3 poza skala, bo szansa deszczu to prawdopodobienstwo,
+                                  #a nie ulewa: nawet 100% jest najwyzej "zle", nigdy "bardzo_zle"
+PROGI_ZIMNO = (12, 2, -8, -18)    #st. C odczuwalnej - malejaco, bo im zimniej, tym gorzej (komfort 12-24 st.)
 PROGI_UPAL = (24, 28, 32, 36)     #st. C odczuwalnej
 
 #wrazliwosc 1-3 (2 = normalnie) przesuwa zbiory temperatury o tyle stopni na kazdy poziom,
-#np. ktos bardzo wrazliwy na zimno (3) ma szczyt "umiarkowanego" zimna przy -4 st. zamiast -8 st.
+#np. ktos bardzo wrazliwy na zimno (3) ma szczyt "umiarkowanego" zimna przy 6 st. zamiast 2 st.
 PRZESUNIECIE_ZIMNO = 4
 PRZESUNIECIE_UPAL = 3
 
@@ -52,10 +54,10 @@ WPLYW_AKTYWNOSCI = {
 #oceny maleja w dol i w prawo, dlatego gorsze warunki nigdy nie podnosza oceny
 REGULY = {
     #najgorszy:     pozostale: male  srednie  duze
-    "dobry":       {"male": 100, "srednie": 80, "duze": 60},
-    "umiarkowany": {"male": 70,  "srednie": 55, "duze": 40},
-    "zly":         {"male": 35,  "srednie": 25, "duze": 15},
-    "bardzo_zly":  {"male": 10,  "srednie": 5,  "duze": 0},
+    "dobry":       {"male": 100, "srednie": 85, "duze": 70},
+    "umiarkowany": {"male": 75,  "srednie": 60, "duze": 45},
+    "zly":         {"male": 40,  "srednie": 30, "duze": 15},
+    "bardzo_zly":  {"male": 25,  "srednie": 10, "duze": 0},
 }
 
 
