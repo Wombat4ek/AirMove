@@ -136,14 +136,52 @@ class TestOcenyRozmytej(unittest.TestCase):
     def test_alergia_bez_kolumny_w_pomiarach_nie_wywala_bledu(self):
         self.assertEqual(ocena(a=alergie("Leszczyna"))[0], 100)
 
-    def test_chlod_3_do_5_stopni_lekko_obniza_ocene(self):
-        #zgloszenie z zespolu: przy 3-5 st. wychodzilo 100 - ma byc troche mniej, ale nadal dobrze
+    def test_chlod_3_do_5_stopni_obniza_ocene(self):
+        #zgloszenie z zespolu: przy 3-5 st. wychodzilo 100 - chlod ma obnizac ocene, ale nie za mocno
         for temperatura in (3, 4, 5):
             for aktywnosc in AKTYWNOSCI:
                 wynik, powody = ocena(pomiar(temp_odczuwalna=temperatura), ustawienia(aktywnosc=aktywnosc))
                 self.assertLess(wynik, 100)
-                self.assertGreaterEqual(wynik, 80)
+                self.assertGreaterEqual(wynik, 60)
                 self.assertEqual(powody[0]["czynnik"], "temperatura")
+
+    def test_zakresy_ocen_uzgodnione_z_zespolem(self):
+        #bieganie, domyslne wagi; podajemy tylko to, co w zgloszeniu (pm10 = brak danych, reszta idealna)
+        przypadki = [
+            ("15 st., wiatr 10, deszcz 0%, PM2.5 8",
+             dict(temp_odczuwalna=15, wiatr=10, szansa_deszczu=0, pm25=8), [], 85, 100),
+            ("2 st., wiatr 2, deszcz 88%, PM2.5 24 (Krakow)",
+             dict(temp_odczuwalna=2, wiatr=2, szansa_deszczu=88, pm25=24), [], 30, 50),
+            ("2 st., wiatr 5, deszcz 0%, PM2.5 10",
+             dict(temp_odczuwalna=2, wiatr=5, szansa_deszczu=0, pm25=10), [], 60, 75),
+            ("20 st., wiatr 5, deszcz 0%, PM2.5 60",
+             dict(temp_odczuwalna=20, wiatr=5, szansa_deszczu=0, pm25=60), [], 30, 50),
+            ("-10 st., wiatr 40, deszcz 80%, PM2.5 30",
+             dict(temp_odczuwalna=-10, wiatr=40, szansa_deszczu=80, pm25=30), [], 0, 20),
+            ("18 st., deszcz 0%, PM2.5 10, trawy 150, alergia na trawy",
+             dict(temp_odczuwalna=18, szansa_deszczu=0, pm25=10, pylki_trawy=150), ["Trawy"], 20, 40),
+            ("18 st., deszcz 0%, PM2.5 10, trawy 150, bez alergii",
+             dict(temp_odczuwalna=18, szansa_deszczu=0, pm25=10, pylki_trawy=150), [], 80, 100),
+        ]
+        for opis, dane, uczulenia, od, do in przypadki:
+            with self.subTest(opis):
+                wynik, _ = ocena(pomiar(pm10=None, **dane), ustawienia(aktywnosc="bieganie"), alergie(*uczulenia))
+                self.assertTrue(od <= wynik <= do, f"{opis}: wyszlo {wynik}, a ma byc {od}-{do}")
+
+    def test_sama_szansa_deszczu_nie_zeruje_oceny(self):
+        #szansa deszczu to prawdopodobienstwo, a nie ulewa - obniza, ale nigdy do zera
+        for aktywnosc in AKTYWNOSCI:
+            wynik, _ = ocena(pomiar(szansa_deszczu=100), ustawienia(aktywnosc=aktywnosc))
+            self.assertGreaterEqual(wynik, 25, aktywnosc)
+
+    def test_do_zera_tylko_gdy_kilka_zlych_czynnikow(self):
+        #jeden nawet ekstremalny czynnik mocno obniza ocene, ale jej nie zeruje
+        for pole, wartosc in (("pm25", 300), ("wiatr", 100), ("temp_odczuwalna", -30), ("temp_odczuwalna", 45)):
+            wynik, _ = ocena(pomiar(**{pole: wartosc}), ustawienia(aktywnosc="bieganie"))
+            self.assertTrue(20 <= wynik < 50, f"{pole}={wartosc}: wyszlo {wynik}")
+        #kilka zlych naraz - ocena schodzi prawie do zera
+        wynik, _ = ocena(pomiar(pm25=150, szansa_deszczu=90, wiatr=60, temp_odczuwalna=-20), ustawienia(aktywnosc="bieganie"))
+        self.assertLessEqual(wynik, 5)
 
     def test_wrazliwosc_na_zimno_przesuwa_zbiory(self):
         p = pomiar(temp_odczuwalna=2)
